@@ -99,3 +99,7 @@ AQ.bot('rand')                        // 무작위
 AQ.bot('mix')                         // 좋은 선택과 무작위를 섞어서
 AQ.bot('best', 'ra', null, 'mid', 'dlc1')   // 다섯째는 캠페인. DLC 1은 ?dev=dlc1 로 열었을 때만 된다 (자리: ra·prod·sales·chan)
 ```
+
+## 저작권
+
+© 2026 InVirusTech Inc. 모든 권리 보유. 게임을 보고 플레이할 수 있도록 공개한 저장소이고, 오픈소스 라이선스는 적용되지 않는다. 코드와 내용, InVirusTech의 이름과 로고를 복제·수정·재배포하거나 다른 곳에 쓰려면 InVirusTech Inc.의 사전 허락이 필요하다. 전문은 [LICENSE](LICENSE)에 있다.
