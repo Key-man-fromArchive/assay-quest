@@ -8,38 +8,46 @@ const fmt=n=>Math.round(n).toLocaleString('ko-KR');
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const tx=s=>s==null?'':String(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/\n/g,'<br>');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const SAVE='assay-quest-v2';
-const CH={1:{name:'1장 · 싱글플렉스',sub:'녹시박터 검출 키트'},2:{name:'2장 · 멀티플렉스',sub:'열성 질환 4-플렉스 패널'}};
+const CAMPS=AQ.camps=AQ.camps||{};   // 캠페인 등록부. 본편은 이 파일 아래쪽에서, DLC는 각자의 파일에서 넣는다
+const K=()=>CAMPS[(S&&S.camp)||'main'];   // 지금 판의 캠페인
 const D=()=>AQ.D(S);   // 지금 판의 난이도 설정
+const LAST='assay-quest-camp';   // 마지막으로 한 캠페인. 타이틀이 그 캠페인을 먼저 보여 준다
 const DY={FAM:'FAM',HEX:'HEX',ROX:'ROX',CY5:'Cy5'};
-let S=null,cur=null,barFn=null,secFn=null,sheetClose=null,mem=null;
+let S=null,cur=null,barFn=null,secFn=null,sheetClose=null,mem={};
 const val=x=>typeof x==='function'?x(S,cur?cur.L:{},G):x;
 const need=l=>110+50*l;
 
 /* ── 상태 ── */
-function newState(name,cls,diff){
-  const dk=AQ.diff[diff]?diff:'mid',Dd=AQ.diff[dk],st={hand:1,design:1,read:1,clean:1},sc=AQ.makeScenario(dk);st[AQ.classes[cls].stat]++;
-  return {v:2,name:name||'신입',cls,diff:dk,sc,lvl:1,xp:0,sp:0,spPrompt:false,stats:st,budget:Dd.budget[0],day:0,deadline:Dd.deadline[0],trust:Dd.trust,ch:1,done:{},
-    assay:{target:null,region:null,F:null,R:null,P:null,ta:60,cF:300,cR:300,under:0,over:0,mg:null,ext:0,pboost:0,cpg:1,inc0:0,snp:0,taOpt:sc.taOpt,mgOpt:sc.mgOpt,d:{dimer:0,xr:0,incl:0,long:0,lowsig:0,grun:0,tmgap:0},known:{},doc:{}},
-    multi:{dyes:{},passive:null,sets:Object.assign({},sc.top),mmix:'std',pc:'400',comp:false,plim:400,enz:1,d:{xd:0,xt:1,cmp:2,rox:0},known:{}},
+/* 어느 캠페인이든 갖는 뼈대. 캠페인의 newState가 여기에 자기 것을 얹는다 */
+function baseState(camp,name,cls,diff){
+  const k=CAMPS[camp],dk=(k.diff||AQ.diff)[diff]?diff:'mid',st=Object.assign({},k.stats);st[k.classes[cls].stat]++;
+  return {v:k.sv,camp,name:name||'신입',cls,diff:dk,lvl:1,xp:0,sp:0,spPrompt:false,stats:st,budget:0,day:0,deadline:0,trust:50,ch:1,done:{},
     facts:{},flags:{},perks:{},codex:{},asked:{},seen:{},evq:[],evAt:[],evNext:null,evDone:{},loans:0,ended:false};
 }
-/* 이 사람에게 보이는 단계. 직무 과제는 출신이 맞을 때만 낀다 */
-function visStages(ch){return AQ.stages.filter(s=>s.ch===ch&&(!s.cls||s.cls===S.cls)).sort((a,b)=>a.o-b.o);}
+function newGame(camp,name,cls,diff){const b=baseState(camp,name,cls,diff);return CAMPS[camp].newState(b)||b;}
+/* 이 캠페인의, 이 사람에게 해당하는 것인가. 직무 과제와 직무 사건은 출신(자리)이 맞을 때만 낀다 */
+const forMe=x=>(x.camp||'main')===S.camp&&(!x.cls||x.cls===S.cls);
+function visStages(ch){return AQ.stages.filter(s=>s.ch===ch&&forMe(s)).sort((a,b)=>a.o-b.o);}
 function queueEvents(ch){
-  const pool=AQ.events.filter(e=>e.ch.indexOf(ch)>=0&&!S.evDone['ev:'+e.id]&&(!e.cls||e.cls===S.cls));
+  const pool=AQ.events.filter(e=>e.ch.indexOf(ch)>=0&&!S.evDone['ev:'+e.id]&&forMe(e));
   const mine=R.shuffle(pool.filter(e=>e.cls)).slice(0,1),rest=R.shuffle(pool.filter(e=>!e.cls));
   S.evq=R.shuffle(mine.concat(rest).slice(0,D().events).map(e=>e.id));
   S.evAt=R.shuffle(visStages(ch).filter(s=>!s.boss).map(s=>s.id)).slice(0,S.evq.length);S.evNext=null;
 }
-function save(){mem=JSON.stringify(S);try{localStorage.setItem(SAVE,mem);}catch(e){}}
-function load(){let j=null;try{j=localStorage.getItem(SAVE);}catch(e){}j=j||mem;if(!j)return null;try{const o=JSON.parse(j);return o&&o.v===2?o:null;}catch(e){return null;}}
-function wipe(){mem=null;try{localStorage.removeItem(SAVE);}catch(e){}}
+/* 저장은 캠페인마다 따로 둔다. mem은 localStorage를 못 쓰는 곳에서 그 자리를 대신한다 */
+function put(key,j){mem[key]=j;try{localStorage.setItem(key,j);}catch(e){}}
+function get(key){let j=null;try{j=localStorage.getItem(key);}catch(e){}return j||mem[key]||null;}
+function save(){put(K().save,JSON.stringify(S));try{localStorage.setItem(LAST,S.camp);}catch(e){}}
+function load(id){const c=CAMPS[id],j=c&&get(c.save);if(!j)return null;try{const o=JSON.parse(j);if(!o||o.v!==c.sv)return null;o.camp=id;return o;}catch(e){return null;}}
+function wipe(id){const k=CAMPS[id].save;delete mem[k];try{localStorage.removeItem(k);}catch(e){}}
+/* 끝낸 판의 요약. 처음부터 다시 해도 남아서, 다른 캠페인이 읽어 간다 (본편의 키트를 DLC가 물려받는다) */
+function record(id){const c=CAMPS[id],j=c&&get(c.save+'-rec');if(!j)return null;try{return JSON.parse(j);}catch(e){return null;}}
+function keepRecord(c,st){if(c.record)put(c.save+'-rec',JSON.stringify(c.record(st)));}
 function addXp(n){S.xp+=Math.round(n);let up=0;while(S.xp>=need(S.lvl)){S.xp-=need(S.lvl);S.lvl++;S.sp++;up++;}if(up)S.spPrompt=true;return up;}
 
 /* ── 콘텐츠가 쓰는 도구 ── */
 const G=AQ.G={
-  spend(b,d){b=Math.round(b||0);d=d||0;if(b>S.budget){S.budget+=600;S.trust=Math.max(0,S.trust-6);S.loans++;G.note('예산이 바닥났다. 추가 예산 품의를 올렸다. 예산 +600만원, 신뢰 −6.');}S.budget-=b;S.day+=d;hud();},
+  spend(b,d){b=Math.round(b||0);d=d||0;const k=K();if(k.spend)k.spend(S,b,d);else{S.budget-=b;S.day+=d;}hud();},
   trust(n){S.trust=clamp(S.trust+n,0,100);hud();},
   codex(){for(let i=0;i<arguments.length;i++){const id=arguments[i];if(AQ.codex[id]&&!S.codex[id]){S.codex[id]=1;if(cur)cur.L.cx.push(id);}}},
   has(k){return !!S.perks[k];},
@@ -55,7 +63,7 @@ const G=AQ.G={
 function show(id){['scr-title','scr-new','scr-map','scr-stage','scr-end'].forEach(s=>{$('#'+s).hidden=s!==id;});}
 function hud(){
   if(!S)return;
-  const h=`<div class="cell"><span>예산</span><b>${fmt(S.budget)}</b><i>만원</i></div><div class="cell${S.day>S.deadline?' over':''}"><span>일정</span><b>${S.day}</b><i>/ ${S.deadline}일</i></div><div class="cell"><span>신뢰</span><b>${S.trust}</b></div><div class="cell lv"><span>Lv.${S.lvl}</span><div class="xp"><i style="width:${Math.round(100*S.xp/need(S.lvl))}%"></i></div></div>`;
+  const h=K().hud(S).map(c=>`<div class="cell${c.over?' over':''}"><span>${c.l}</span><b>${c.v}</b>${c.u?`<i>${c.u}</i>`:''}</div>`).join('')+`<div class="cell lv"><span>Lv.${S.lvl}</span><div class="xp"><i style="width:${Math.round(100*S.xp/need(S.lvl))}%"></i></div></div>`;
   document.querySelectorAll('.hud').forEach(e=>{e.innerHTML=h;});
 }
 function setBar(o){
@@ -65,10 +73,10 @@ function setBar(o){
 function push(b,quiet){$('#feed').appendChild(b);if(!quiet){try{b.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}}return b;}
 function snap(){return {b:S.budget,d:S.day,t:S.trust};}
 function delta(a){
-  const o=[],db=S.budget-a.b,dd=S.day-a.d,dt=S.trust-a.t;
-  if(db)o.push(`<span class="${db<0?'neg':'pos'}">예산 ${db>0?'+':'−'}${fmt(Math.abs(db))}만원</span>`);
-  if(dd)o.push(`<span class="neg">일정 +${dd}일</span>`);
-  if(dt)o.push(`<span class="${dt<0?'neg':'pos'}">신뢰 ${dt>0?'+':'−'}${Math.abs(dt)}</span>`);
+  const o=[],lb=K().lab,db=S.budget-a.b,dd=S.day-a.d,dt=S.trust-a.t;
+  if(db)o.push(`<span class="${db<0?'neg':'pos'}">${lb.b} ${db>0?'+':'−'}${fmt(Math.abs(db))}${lb.bu}</span>`);
+  if(dd)o.push(`<span class="neg">${lb.d} +${dd}${lb.du}</span>`);
+  if(dt)o.push(`<span class="${dt<0?'neg':'pos'}">${lb.t} ${dt>0?'+':'−'}${Math.abs(dt)}</span>`);
   return o.length?`<p class="chips">${o.join('')}</p>`:'';
 }
 function head(id){const c=AQ.cast[id]||AQ.cast.sys;return `<div class="who"><span class="av" style="--c:${c.color}">${c.av}</span><b>${c.name}</b></div>`;}
@@ -76,9 +84,12 @@ function openSheet(html,o){o=o||{};$('#sheetCard').innerHTML=html+`<div class="s
 function closeSheet(){$('#sheet').hidden=true;const f=sheetClose;sheetClose=null;if(f)f();}
 
 /* ── 지도 ── */
+/* 이 캠페인의 노트 항목과 구매 품목 */
+const cxIds=()=>Object.keys(AQ.codex).filter(i=>(AQ.codex[i].camp||'main')===S.camp);
+const perkIds=()=>Object.keys(AQ.perks).filter(p=>(AQ.perks[p].camp||'main')===S.camp);
 function showMap(){
   cur=null;save();show('scr-map');hud();
-  const ch=CH[S.ch],list=visStages(S.ch);let open=false;
+  const k=K(),ch=k.ch[S.ch],list=visStages(S.ch);let open=false;
   const nodes=list.map((s,i)=>{
     const d=S.done[s.id];let cls,right;
     if(d){cls='done';right=`<span class="seal sm g${d.grade}">${d.grade}</span>`;}
@@ -86,9 +97,10 @@ function showMap(){
     else{cls='lock';right='<span class="lk">잠김</span>';}
     return `<button type="button" class="node ${cls}${s.boss?' boss':''}" data-id="${s.id}"${cls==='open'?'':' disabled'}><span class="no">${s.boss?'결재':i+1}</span><span class="nt"><b>${s.title}</b><i>${s.cls?'<em>직무</em>':''}${s.sub}</i></span>${right}</button>`;
   }).join('');
-  $('#mapBody').innerHTML=`<div class="ch-head"><p class="eyebrow">${ch.name} · ${D().n}<button type="button" class="link" data-home>처음 화면</button></p><h2>${ch.sub}</h2><p class="ch-meta">기한 ${S.deadline}일 가운데 ${S.day}일 사용 · ${list.filter(s=>S.done[s.id]).length} / ${list.length} 단계 완료</p></div><div class="nodes">${nodes}</div>`;
-  const got=Object.keys(S.codex).length,all=Object.keys(AQ.codex).length;
-  $('#tCodex').textContent=`연구노트 ${got}/${all}`;$('#tStat').textContent=S.sp>0?`능력치 +${S.sp}`:'능력치';$('#tStat').classList.toggle('hot',S.sp>0);
+  $('#mapBody').innerHTML=`<div class="ch-head"><p class="eyebrow">${ch.name} · ${D().n}<button type="button" class="link" data-home>처음 화면</button></p><h2>${ch.sub}</h2><p class="ch-meta">${k.meta?k.meta(S)+' · ':''}${list.filter(s=>S.done[s.id]).length} / ${list.length} 단계 완료</p></div><div class="nodes">${nodes}</div>`;
+  const ids=cxIds();   // 도구 줄의 이름은 캠페인이 정하고, 내용이 없는 도구는 숨긴다
+  $('#tSheet').textContent=k.sheetName;$('#tSheet').hidden=!k.sheet;$('#tCodex').textContent=`${k.noteName} ${ids.filter(i=>S.codex[i]).length}/${ids.length}`;$('#tCodex').hidden=!ids.length;$('#tShop').hidden=!perkIds().length;
+  $('#tStat').textContent=S.sp>0?`능력치 +${S.sp}`:'능력치';$('#tStat').classList.toggle('hot',S.sp>0);
   if(S.spPrompt&&S.sp>0){S.spPrompt=false;openSheet(statSheet());}
 }
 function assaySheet(){
@@ -104,24 +116,26 @@ function assaySheet(){
   return h;
 }
 function codexSheet(){
-  const ids=Object.keys(AQ.codex),got=ids.filter(i=>S.codex[i]);
-  let h=`<p class="eyebrow">연구노트</p><h2>${got.length} / ${ids.length} 항목</h2><p class="mute">전공 문제와 직무 과제에서만 열리는 항목이 있다.</p>`;
-  [1,2].forEach(c=>{
-    const list=ids.filter(i=>AQ.codex[i].c===c),mine=list.filter(i=>S.codex[i]);
-    h+=`<h3>${CH[c].name}</h3>`+mine.map(i=>`<div class="cx-i"><b>${AQ.codex[i].t}</b><p>${AQ.codex[i].b}</p></div>`).join('')+(mine.length<list.length?`<p class="mute">아직 적지 않은 항목 ${list.length-mine.length}개</p>`:'');
+  const k=K(),ids=cxIds(),got=ids.filter(i=>S.codex[i]),gr=k.noteGroups||Object.keys(k.ch).reduce((o,c)=>{o[c]=k.ch[c].name;return o;},{});
+  let h=`<p class="eyebrow">${k.noteName}</p><h2>${got.length} / ${ids.length} 항목</h2><p class="mute">${k.noteHint}</p>`;
+  Object.keys(gr).forEach(c=>{
+    const list=ids.filter(i=>String(AQ.codex[i].c)===c),mine=list.filter(i=>S.codex[i]);
+    if(list.length)h+=`<h3>${gr[c]}</h3>`+mine.map(i=>`<div class="cx-i"><b>${AQ.codex[i].t}</b><p>${AQ.codex[i].b}</p></div>`).join('')+(mine.length<list.length?`<p class="mute">아직 적지 않은 항목 ${list.length-mine.length}개</p>`:'');
   });
   return h;
 }
 function shopSheet(){
-  return `<p class="eyebrow">구매 품의</p><h2>장비와 시약</h2><p class="mute">예산 ${fmt(S.budget)}만원</p>`+Object.keys(AQ.perks).filter(k=>!AQ.perks[k].ch||AQ.perks[k].ch<=S.ch).map(k=>{
-    const p=AQ.perks[k],own=S.perks[k];
-    return `<div class="perk"><div><b>${p.n}</b><p>${p.d}</p></div><button type="button" class="btn ghost sm" data-buy="${k}"${own||S.budget<p.cost?' disabled':''}>${own?'보유':fmt(p.cost)+'만원'}</button></div>`;
+  const k=K();
+  return `<p class="eyebrow">구매 품의</p><h2>${k.shopName}</h2><p class="mute">${k.lab.b} ${fmt(S.budget)}${k.lab.bu}</p>`+perkIds().filter(id=>!AQ.perks[id].ch||AQ.perks[id].ch<=S.ch).map(id=>{
+    const p=AQ.perks[id],own=S.perks[id];
+    return `<div class="perk"><div><b>${p.n}</b><p>${p.d}</p></div><button type="button" class="btn ghost sm" data-buy="${id}"${own||S.budget<p.cost?' disabled':''}>${own?'보유':fmt(p.cost)+k.lab.bu}</button></div>`;
   }).join('');
 }
 function statSheet(){
-  return `<p class="eyebrow">인사 카드</p><h2>${esc(S.name)} · Lv.${S.lvl}</h2><p class="mute">${AQ.classes[S.cls].name} · ${D().n}${S.sp>0?' · 올릴 수 있는 포인트 '+S.sp:''}</p>`+Object.keys(AQ.statInfo).map(k=>{
-    const v=S.stats[k],b=k==='hand'&&S.perks.epip?1:0;
-    return `<div class="perk"><div><b>${AQ.statInfo[k][0]} <span class="pips">${'●'.repeat(v)}${b?'<i>●</i>':''}${'○'.repeat(Math.max(0,5-v-b))}</span></b><p>${AQ.statInfo[k][1]}</p></div><button type="button" class="btn ghost sm" data-stat="${k}"${S.sp>0&&v<5?'':' disabled'}>올리기</button></div>`;
+  const k=K();
+  return `<p class="eyebrow">인사 카드</p><h2>${esc(S.name)} · Lv.${S.lvl}</h2><p class="mute">${k.classes[S.cls].name} · ${D().n}${S.sp>0?' · 올릴 수 있는 포인트 '+S.sp:''}</p>`+Object.keys(k.statInfo).map(id=>{
+    const v=S.stats[id],b=id==='hand'&&S.perks.epip?1:0;
+    return `<div class="perk"><div><b>${k.statInfo[id][0]} <span class="pips">${'●'.repeat(v)}${b?'<i>●</i>':''}${'○'.repeat(Math.max(0,5-v-b))}</span></b><p>${k.statInfo[id][1]}</p></div><button type="button" class="btn ghost sm" data-stat="${id}"${S.sp>0&&v<5?'':' disabled'}>올리기</button></div>`;
   }).join('');
 }
 
@@ -143,7 +157,7 @@ function startStage(id){
   const st=AQ.byId[id];save();
   cur={st,i:-1,L:{score:0,max:0,xp:0,hints:0,cx:[],weak:[]},ctl:null,drawn:{}};
   show('scr-stage');$('#feed').innerHTML='';
-  $('#stageHead').innerHTML=`<p class="eyebrow">${st.event?'돌발 사건'+(st.job?' · '+AQ.classes[S.cls].tag:''):st.scene?'막간':st.boss?'결재':CH[st.ch].name+(st.cls?' · 직무 과제':'')}</p><h2>${st.title}</h2>${st.goal?`<p class="goal">${st.goal}</p>`:''}${st.boss?'<div class="gz" id="gz"></div>':''}`;
+  $('#stageHead').innerHTML=`<p class="eyebrow">${st.event?'돌발 사건'+(st.job?' · '+K().classes[S.cls].tag:''):st.scene?'막간':st.boss?'결재':K().ch[st.ch].name+(st.cls?' · 직무 과제':'')}</p><h2>${st.title}</h2>${st.goal?`<p class="goal">${st.goal}</p>`:''}${st.boss?'<div class="gz" id="gz"></div>':''}`;
   if(st.boss){cur.L.sus=100;cur.L.me=Math.round(40+S.trust*0.6);gz();}
   if(st.days)G.spend(0,st.days);
   cur.steps=expand(typeof st.steps==='function'?st.steps(S,cur.L,G):st.steps);
@@ -170,7 +184,7 @@ function rSay(st){
 }
 function rFn(st){st.run(S,cur.L,G);hud();if(cur.st.boss)gz();advance();}
 function optHtml(o){
-  const rows=o.rows?`<table class="spec">${o.rows.map(r=>{const w=r[2],on=w&&G.stat('design')>=(w.lv||2)+D().warn;return `<tr${on?' class="warn"':''}><th>${r[0]}</th><td>${r[1]}${on?`<em>${w.w}</em>`:''}</td></tr>`;}).join('')}</table>`:'';
+  const ws=K().warnStat,rows=o.rows?`<table class="spec">${o.rows.map(r=>{const w=r[2],on=w&&ws&&G.stat(ws)>=(w.lv||2)+D().warn;return `<tr${on?' class="warn"':''}><th>${r[0]}</th><td>${r[1]}${on?`<em>${w.w}</em>`:''}</td></tr>`;}).join('')}</table>`:'';
   return `<div class="opt" role="button" tabindex="0"><span class="ol">${tx(o.l)}</span>${o.d?`<span class="od">${tx(val(o.d))}</span>`:''}${rows}</div>`;
 }
 const gOf=o=>typeof o.g==='function'?o.g(S,cur.L):(o.g==null?1:o.g);
@@ -179,7 +193,7 @@ function rChoice(st){
   b.innerHTML=(st.who?head(st.who):'')+`<p class="q">${tx(val(st.q))}</p>${st.pre?val(st.pre):''}<div class="opts">${opts.map(optHtml).join('')}</div>`;
   push(b);let sel=-1,hinted=false;const lab=st.go||'이걸로 결정',can=st.hint&&hm!=='none';
   const bar=()=>setBar({label:lab,fn:confirm,off:sel<0,sec:can&&!hinted?{label:hm==='free'?'힌트':'힌트 (경험치 ½)',fn:hint}:null});
-  const hint=()=>{hinted=true;L.hints++;push(el('div','blk say hint',head('seo')+`<div class="bub"><p>${tx(val(st.hint))}</p></div>`));bar();};
+  const hint=()=>{hinted=true;L.hints++;push(el('div','blk say hint',head(K().mentor)+`<div class="bub"><p>${tx(val(st.hint))}</p></div>`));bar();};
   const pick=i=>{if(b.classList.contains('lock'))return;sel=i;b.querySelectorAll('.opt').forEach((e,j)=>e.classList.toggle('on',j===i));bar();};
   b.querySelectorAll('.opt').forEach((e,i)=>{e.onclick=()=>pick(i);});
   function confirm(){
@@ -196,10 +210,10 @@ function rChoice(st){
   cur.ctl={auto(mode){const gs=opts.map(gOf);let i=mode==='best'?gs.indexOf(Math.max.apply(null,gs)):mode==='worst'?gs.indexOf(Math.min.apply(null,gs)):Math.floor(Math.random()*opts.length);pick(i);confirm();}};
 }
 function rQuiz(st){
-  const L=cur.L,b=el('div','blk ask quiz'),lv=G.stat('read'),bq=!!st._bq;let opts=val(st.opts);if(!st.fixed)opts=R.shuffle(opts);
+  const k=K(),L=cur.L,b=el('div','blk ask quiz'),lv=k.quizStat?G.stat(k.quizStat):0,bq=!!st._bq;let opts=val(st.opts);if(!st.fixed)opts=R.shuffle(opts);
   const wrong=opts.map((o,i)=>o.ok?-1:i).filter(i=>i>=0),kill=Math.min(opts.length>2?(lv>=5?2:lv>=3?1:0):0,wrong.length-1),dead=new Set(kill>0?wrong.slice(wrong.length-kill):[]);
-  const tag=bq?'즉석 질문':st._cls?'전공 문제 · '+AQ.classes[S.cls].tag:st.plot?'판독':'문제';
-  b.innerHTML=(bq?head(cur.st.boss):'')+`<span class="tag${bq?' bq':st._cls?' cls':''}">${tag}</span><p class="q">${tx(val(st.q))}</p>${st.plot?val(st.plot):''}<div class="opts">${opts.map((o,i)=>`<div class="opt${dead.has(i)?' dead':''}" role="button" tabindex="0"><span class="ol">${tx(o.l)}</span></div>`).join('')}</div>${dead.size?`<p class="perk-note">해석력으로 오답 ${dead.size}개를 지웠다.</p>`:''}`;
+  const tag=bq?'즉석 질문':st._cls?k.clsQuiz+' · '+k.classes[S.cls].tag:st.plot?'판독':'문제';
+  b.innerHTML=(bq?head(cur.st.boss):'')+`<span class="tag${bq?' bq':st._cls?' cls':''}">${tag}</span><p class="q">${tx(val(st.q))}</p>${st.plot?val(st.plot):''}<div class="opts">${opts.map((o,i)=>`<div class="opt${dead.has(i)?' dead':''}" role="button" tabindex="0"><span class="ol">${tx(o.l)}</span></div>`).join('')}</div>${dead.size?`<p class="perk-note">${k.quizNote(dead.size)}</p>`:''}`;
   push(b);let sel=-1;
   const pick=i=>{if(b.classList.contains('lock')||dead.has(i))return;sel=i;b.querySelectorAll('.opt').forEach((e,j)=>e.classList.toggle('on',j===i));setBar({label:'답 확정',fn:confirm});};
   b.querySelectorAll('.opt').forEach((e,i)=>{e.onclick=()=>pick(i);});
@@ -227,7 +241,7 @@ function rExp(st,runNo,prev,fix){
     if(!ready())return;const before=snap(),c=costOf();G.spend(c[0],c[1]);b.classList.add('lock');
     const res=st.run(p,S,L,G)||{},rs=b.querySelector('.res');if(runNo===1)L.xp+=10;L.runs=(L.runs||0)+1;
     rs.innerHTML=(res.html||'')+delta(before);
-    if(res.msg)push(el('div','blk say',head(res.who||'seo')+`<div class="bub"><p>${tx(res.msg)}</p></div>`),true);
+    if(res.msg)push(el('div','blk say',head(res.who||K().mentor)+`<div class="bub"><p>${tx(res.msg)}</p></div>`),true);
     try{rs.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}
     const again=()=>rExp(st,runNo+1,p,!!res.invalid);
     if(res.invalid){setBar({label:'다시 실험',fn:again});cur.ctl={auto(){again();}};return;}
@@ -333,58 +347,93 @@ function finish(){
   if(st.event){S.evDone[st.id]=1;S.evq=S.evq.filter(id=>'ev:'+id!==st.id);}else S.done[st.id]={pct:Math.round(pct*100),grade,hints:L.hints};
   const cxl=L.cx.map(id=>`<li>${AQ.codex[id].t}</li>`).join('');
   setBar({label:'다음',off:true});hud();
-  openSheet(`<p class="eyebrow">${st.event?'돌발 사건 종료':st.cls?'직무 과제 완료':'단계 완료'}</p><h2>${st.title}</h2>${st.event?'':`<div class="seal big g${grade}">${grade}</div><p class="pct">판단 점수 ${Math.round(pct*100)}점</p>`}<p class="gain">경험치 +${gain}${ups?` · <b>레벨 업, Lv.${S.lvl}</b>`:''}</p>${cxl?`<h3>연구노트에 새로 적은 것</h3><ul class="cxl">${cxl}</ul>`:''}`,{close:'계속',onClose:()=>afterStage(st)});
+  openSheet(`<p class="eyebrow">${st.event?'돌발 사건 종료':st.cls?'직무 과제 완료':'단계 완료'}</p><h2>${st.title}</h2>${st.event?'':`<div class="seal big g${grade}">${grade}</div><p class="pct">판단 점수 ${Math.round(pct*100)}점</p>`}<p class="gain">경험치 +${gain}${ups?` · <b>레벨 업, Lv.${S.lvl}</b>`:''}</p>${cxl?`<h3>${K().noteName}에 새로 적은 것</h3><ul class="cxl">${cxl}</ul>`:''}`,{close:'계속',onClose:()=>afterStage(st)});
 }
 function afterStage(st){
   if(st.boss)return chapterEnd(st.ch);
   if(!st.event&&!st.scene)S.evNext=S.evAt.indexOf(st.id)>=0&&S.evq.length?S.evq[0]:null;
   next();
 }
-function pendingScene(){return AQ.scenes.find(s=>s.ch===S.ch&&!S.seen[s.id]&&(!s.cls||s.cls===S.cls)&&s.when(S));}
-/* 막간 → 돌발 사건 → 지도 순으로 넘어간다. 이어하기도 여기로 들어온다 */
+function pendingScene(){return AQ.scenes.find(s=>s.ch===S.ch&&!S.seen[s.id]&&forMe(s)&&s.when(S));}
+/* 막간 → 돌발 사건 → 지도 순으로 넘어간다. 결재 없이 끝나는 장(autoEnd)은 단계를 다 마치면 여기서 닫는다. 이어하기도 여기로 들어온다 */
 function next(){
   const sc=pendingScene();if(sc)return startStage(sc.id);
   if(S.evNext){const id='ev:'+S.evNext;S.evNext=null;if(!S.evDone[id]&&AQ.byId[id])return startStage(id);}
+  if(K().autoEnd&&visStages(S.ch).every(s=>S.done[s.id]))return chapterEnd(S.ch);
   showMap();
 }
-function setupChapter(n){
-  const v=S.flags.v1,Dd=D();S.ch=n;S.budget+=Dd.budget[n-1];S.day=0;S.deadline=Dd.deadline[n-1]-(v==='조건부 승인'?5:v==='반려'?10:0);
-  if(v==='반려')S.trust=clamp(S.trust-8,0,100);
-  const d=S.assay.d;S.flags.legacy=Object.keys(d).some(k=>d[k]>0)?1:0;
-  queueEvents(n);
-}
+/* 장을 닫는다. 마지막 장이면 엔딩으로 가고, 아니면 캠페인의 정리 화면을 보여 준 뒤 다음 장을 연다 */
 function chapterEnd(ch){
-  const list=visStages(ch),avg=Math.round(list.reduce((a,s)=>a+(S.done[s.id]?S.done[s.id].pct:0),0)/list.length),v=S.flags['v'+ch];
+  const k=K(),list=visStages(ch),avg=Math.round(list.reduce((a,s)=>a+(S.done[s.id]?S.done[s.id].pct:0),0)/(list.length||1));
   S.flags['avg'+ch]=avg;S.flags['day'+ch]=S.day;S.flags['dl'+ch]=S.deadline;
-  if(ch===2)return ending();
-  const cls=v==='승인'?'ok':v==='반려'?'rej':'cond';
-  const tail=v==='승인'?'녹시박터 키트는 시제품 생산으로 넘어갔다.':v==='반려'?'보완 실험을 하면서 다음 과제를 병행한다. 2장의 기한이 10일 줄어든다.':'보완 항목을 처리하면서 다음 과제를 병행한다. 2장의 기한이 5일 줄어든다.';
-  openSheet(`<p class="eyebrow">1장 종료</p><h2>녹시박터 검출 키트</h2><div class="stamp ${cls}">${v}</div><table class="spec wide"><tr><th>평균 판단 점수</th><td>${avg}점</td></tr><tr><th>소요</th><td>${S.day}일 / 기한 ${S.deadline}일</td></tr><tr><th>남은 예산</th><td>${fmt(S.budget)}만원</td></tr></table><p>${tail}</p><p class="mute">남은 예산은 2장으로 넘어간다. 1장 어세이의 약점도 그대로 따라간다.</p>`,{close:'2장으로',onClose:()=>{setupChapter(2);next();}});
+  if(ch>=k.lastCh)return ending();
+  const go=()=>{S.ch=ch+1;if(k.setupChapter)k.setupChapter(S,ch+1);queueEvents(ch+1);next();};
+  const r=k.chapterEnd?k.chapterEnd(S,ch,avg):null;
+  if(r)openSheet(r.html,{close:r.close,onClose:go});else go();
 }
 function ending(){
-  S.ended=true;save();show('scr-end');
+  const k=K();S.ended=true;save();keepRecord(k,S);show('scr-end');
+  $('#btnEndCodex').textContent=k.noteName;$('#btnEndCodex').hidden=!cxIds().length;
+  $('#endBody').innerHTML=k.end(S);
+}
+
+/* ── 본편 캠페인 ── 여기부터 등록까지는 본편에만 해당한다. 본편의 시트(assaySheet)는 지도 절에 있다 */
+const CH={1:{name:'1장 · 싱글플렉스',sub:'녹시박터 검출 키트'},2:{name:'2장 · 멀티플렉스',sub:'열성 질환 4-플렉스 패널'}};
+function mainState(b){
+  const Dd=AQ.diff[b.diff],sc=AQ.makeScenario(b.diff);
+  return Object.assign(b,{sc,budget:Dd.budget[0],deadline:Dd.deadline[0],trust:Dd.trust,
+    assay:{target:null,region:null,F:null,R:null,P:null,ta:60,cF:300,cR:300,under:0,over:0,mg:null,ext:0,pboost:0,cpg:1,inc0:0,snp:0,taOpt:sc.taOpt,mgOpt:sc.mgOpt,d:{dimer:0,xr:0,incl:0,long:0,lowsig:0,grun:0,tmgap:0},known:{},doc:{}},
+    multi:{dyes:{},passive:null,sets:Object.assign({},sc.top),mmix:'std',pc:'400',comp:false,plim:400,enz:1,d:{xd:0,xt:1,cmp:2,rox:0},known:{}}});
+}
+function mainSpend(s,b,d){if(b>s.budget){s.budget+=600;s.trust=Math.max(0,s.trust-6);s.loans++;G.note('예산이 바닥났다. 추가 예산 품의를 올렸다. 예산 +600만원, 신뢰 −6.');}s.budget-=b;s.day+=d;}
+function mainSetup(s,n){
+  const v=s.flags.v1,Dd=AQ.diff[s.diff];s.budget+=Dd.budget[n-1];s.day=0;s.deadline=Dd.deadline[n-1]-(v==='조건부 승인'?5:v==='반려'?10:0);
+  if(v==='반려')s.trust=clamp(s.trust-8,0,100);
+  const d=s.assay.d;s.flags.legacy=Object.keys(d).some(k=>d[k]>0)?1:0;
+}
+function mainChapterEnd(s,ch,avg){
+  const v=s.flags['v'+ch],cls=v==='승인'?'ok':v==='반려'?'rej':'cond';
+  const tail=v==='승인'?'녹시박터 키트는 시제품 생산으로 넘어갔다.':v==='반려'?'보완 실험을 하면서 다음 과제를 병행한다. 2장의 기한이 10일 줄어든다.':'보완 항목을 처리하면서 다음 과제를 병행한다. 2장의 기한이 5일 줄어든다.';
+  return {html:`<p class="eyebrow">1장 종료</p><h2>녹시박터 검출 키트</h2><div class="stamp ${cls}">${v}</div><table class="spec wide"><tr><th>평균 판단 점수</th><td>${avg}점</td></tr><tr><th>소요</th><td>${s.day}일 / 기한 ${s.deadline}일</td></tr><tr><th>남은 예산</th><td>${fmt(s.budget)}만원</td></tr></table><p>${tail}</p><p class="mute">남은 예산은 2장으로 넘어간다. 1장 어세이의 약점도 그대로 따라간다.</p>`,close:'2장으로'};
+}
+const mainLeft=s=>Object.keys(s.assay.d).filter(k=>s.assay.d[k]).concat(Object.keys(s.multi.d).filter(k=>s.multi.d[k]));   // 끝까지 남은 약점
+function mainEnd(){
   const f=S.flags,vs={'승인':6,'조건부 승인':-2,'반려':-14},late=(f.day1>f.dl1?3:0)+(f.day2>f.dl2?3:0),both=f.v1==='승인'&&f.v2==='승인',total=(f.avg1+f.avg2)/2+((vs[f.v1]||0)+(vs[f.v2]||0))/2-S.loans*3-late;
   const rank=total>=90&&both?['S','수석 연구원감이다.']:total>=76?['A','과제를 믿고 맡길 수 있다.']:total>=60?['B','한 사이클 더 돌면 된다.']:['C','다시 처음부터. 이번에는 NTC부터.'];
   const st=k=>`<span class="stamp sm ${f[k]==='승인'?'ok':f[k]==='반려'?'rej':'cond'}">${f[k]}</span>`;
   const weak=AQ.stages.slice().sort((a,b)=>a.ch-b.ch||a.o-b.o).filter(s=>S.done[s.id]&&(S.done[s.id].grade==='B'||S.done[s.id].grade==='C')).map(s=>`<li>${s.ch}장 · ${s.title} <i>${S.done[s.id].pct}점</i></li>`).join('');
-  const left=Object.keys(S.assay.d).filter(k=>S.assay.d[k]).concat(Object.keys(S.multi.d).filter(k=>S.multi.d[k])).map(k=>`<li><b>${AQ.debuffs[k].n}</b>${AQ.debuffs[k].d}</li>`).join('');
-  const got=Object.keys(S.codex).length,all=Object.keys(AQ.codex).length;
+  const left=mainLeft(S).map(k=>`<li><b>${AQ.debuffs[k].n}</b>${AQ.debuffs[k].d}</li>`).join('');
+  const ids=cxIds(),got=ids.filter(i=>S.codex[i]).length,all=ids.length;
   const check=['NTC 없는 런은 버리는 런이다.','타깃의 특이도는 조건이 아니라 서열로 얻는다.','프로브 방식에서도 다이머는 감도를 깎는다.','효율은 표준곡선의 기울기로, 5포인트 3반복 이상으로 말한다.','LoD는 한 번의 양성이 아니라 20반복 이상의 양성률이다.','배타성 패널에는 가장 틀리기 쉬운 근연종을 고농도로 넣는다.','찾지 못한 문제는 심사에서 남이 찾는다.','멀티플렉스의 성능은 멀티플렉스 조성에서 다시 잰다.','표적 음성에 내부대조까지 음성이면 음성이 아니라 무효다.','뺀 데이터는 뺀 이유와 함께 남긴다.'];
   const stp=k=>`<span class="stamp sm ${f[k]==='승인'?'ok':f[k]==='반려'?'rej':'cond'}" style="margin:0">${f[k]==='조건부 승인'?'조건부':f[k]}</span>`;
-  $('#endBody').innerHTML=`<p class="eyebrow">개발 완료 보고서</p><h1 class="end-h">${esc(S.name)}</h1><p class="mute">${AQ.classes[S.cls].name} · ${D().n} · Lv.${S.lvl}</p><div class="doc"><table class="appr" aria-label="결재란"><tr><th>담당</th><th>책임</th><th>QA</th><th>심사</th></tr><tr><td><span class="seal sm">${esc(S.name.slice(0,1))}</span></td><td><span class="seal sm">서</span></td><td>${stp('v1')}</td><td>${stp('v2')}</td></tr></table></div><div class="seal big g${rank[0]}">${rank[0]}</div><p class="end-rank">${rank[1]}</p>
+  return `<p class="eyebrow">개발 완료 보고서</p><h1 class="end-h">${esc(S.name)}</h1><p class="mute">${AQ.classes[S.cls].name} · ${D().n} · Lv.${S.lvl}</p><div class="doc"><table class="appr" aria-label="결재란"><tr><th>담당</th><th>책임</th><th>QA</th><th>심사</th></tr><tr><td><span class="seal sm">${esc(S.name.slice(0,1))}</span></td><td><span class="seal sm">서</span></td><td>${stp('v1')}</td><td>${stp('v2')}</td></tr></table></div><div class="seal big g${rank[0]}">${rank[0]}</div><p class="end-rank">${rank[1]}</p>
   <table class="spec wide"><tr><th>1장 결재</th><td>${st('v1')} 평균 ${f.avg1}점 · ${f.day1}일 / ${f.dl1}일</td></tr><tr><th>2장 결재</th><td>${st('v2')} 평균 ${f.avg2}점 · ${f.day2}일 / ${f.dl2}일</td></tr><tr><th>남은 예산</th><td>${fmt(S.budget)}만원${S.loans?' · 추가 품의 '+S.loans+'회':''}</td></tr><tr><th>신뢰</th><td>${S.trust}</td></tr><tr><th>연구노트</th><td>${got} / ${all} 항목</td></tr></table>
   ${weak?`<h3>다시 보면 좋은 단계</h3><ul class="plain">${weak}</ul>`:''}${left?`<h3>끝까지 남은 약점</h3><ul class="deb">${left}</ul>`:'<h3>끝까지 남은 약점</h3><p class="mute">없다. 깨끗한 키트다.</p>'}
   ${AQ.epilogue(S)}<h3>실전 체크리스트</h3><ol class="check">${check.map(c=>`<li>${c}</li>`).join('')}</ol>
   <p class="mute">이 게임의 병원체, 서열, 수치는 가상이고 모델은 단순화한 것이다. 실제 개발에서는 해당 가이드라인과 사내 절차를 따른다.</p>`;
 }
+/* 캠페인이 엔진에 알려 주는 것. 항목의 뜻은 README의 「캠페인을 더하는 법」에 있다. 타이틀과 시작 화면의 문구(title, start)는 boot가 index.html에서 읽어 채운다 */
+CAMPS.main={
+  id:'main',name:'본편',ready:true,save:'assay-quest-v2',sv:2,ch:CH,lastCh:2,
+  classes:AQ.classes,statInfo:AQ.statInfo,stats:{hand:1,design:1,read:1,clean:1},mentor:'seo',
+  clsQuiz:'전공 문제',quizStat:'read',quizNote:n=>`해석력으로 오답 ${n}개를 지웠다.`,warnStat:'design',
+  lab:{b:'예산',bu:'만원',d:'일정',du:'일',t:'신뢰'},
+  hud:s=>[{l:'예산',v:fmt(s.budget),u:'만원'},{l:'일정',v:s.day,u:'/ '+s.deadline+'일',over:s.day>s.deadline},{l:'신뢰',v:s.trust}],
+  meta:s=>`기한 ${s.deadline}일 가운데 ${s.day}일 사용`,
+  sheetName:'어세이 시트',sheet:assaySheet,noteName:'연구노트',noteHint:'전공 문제와 직무 과제에서만 열리는 항목이 있다.',shopName:'장비와 시약',
+  newState:mainState,spend:mainSpend,setupChapter:mainSetup,chapterEnd:mainChapterEnd,end:mainEnd,
+  record:s=>({name:s.name,cls:s.cls,diff:s.diff,v:[s.flags.v1,s.flags.v2],deb:mainLeft(s)})
+};
+/* 다른 캠페인의 파일이 쓰는 엔진 도구 */
+AQ.E={$,el,fmt,esc,tx,clamp,openSheet,hud,record,notes:cxIds};
 
 /* ── 자동 플레이 (검증용) ── */
-AQ.bot=function(mode,cls,stop,diff){
+AQ.bot=function(mode,cls,stop,diff,camp){
   let n=0;
   while(n++<12000){
     if(stop&&stop(S,cur))break;
     if(!$('#sheet').hidden){const s=$('#sheetCard [data-stat]:not([disabled])');if(s&&S&&S.sp>0){s.click();continue;}const c=$('#sheetCard [data-close]');if(c){c.click();continue;}break;}
-    if(!$('#scr-title').hidden){$('#btnNew').click();continue;}
+    if(!$('#scr-title').hidden){const c=camp&&$(`#campList [data-camp="${camp}"]`);if(c&&!c.classList.contains('on'))c.click();$('#btnNew').click();continue;}
     if(!$('#scr-new').hidden){if(cls){const c=$(`#clsList [data-cls="${cls}"]`);if(c)c.click();}if(diff){const d=$(`#diffList [data-diff="${diff}"]`);if(d)d.click();}$('#btnGo').click();continue;}
     if(!$('#scr-end').hidden)break;
     if(!$('#scr-map').hidden){const o=$('#mapBody .node.open');if(!o)break;o.click();continue;}
@@ -401,23 +450,44 @@ AQ.state=()=>S;
 
 /* ── 시작 ── */
 function boot(data){
-  if(data&&data.save)mem=data.save;
+  if(data&&data.save)mem=typeof data.save==='string'?{[CAMPS.main.save]:data.save}:data.save;
   AQ.byId={};AQ.stages.forEach(s=>{if(s.o==null)s.o=+s.id.split('-')[1];AQ.byId[s.id]=s;});AQ.events.forEach(e=>{AQ.byId['ev:'+e.id]=evStage(e);});AQ.scenes.forEach(s=>{AQ.byId[s.id]=Object.assign({scene:true},s);});
   try{localStorage.removeItem('assay-quest-v1');}catch(e){}
-  $('#cntStage').textContent=AQ.stages.filter(s=>!s.cls).length+2;$('#cntEvent').textContent=AQ.events.length;$('#cntCodex').textContent=Object.keys(AQ.codex).length;$('#cntBank').textContent=AQ.bank.length;
-  $('#diffList').innerHTML=Object.keys(AQ.diff).map(k=>`<div class="opt${k==='mid'?' on':''}" role="button" tabindex="0" data-diff="${k}"><span class="ol">${AQ.diff[k].n}</span><span class="od">${AQ.diff[k].d}</span></div>`).join('');
-  let diff='mid';
-  $('#diffList').addEventListener('click',e=>{const o=e.target.closest('[data-diff]');if(!o)return;diff=o.dataset.diff;$('#diffList').querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===o));});
-  $('#clsList').innerHTML=Object.keys(AQ.classes).map((k,i)=>`<div class="opt${i===0?' on':''}" role="button" tabindex="0" data-cls="${k}"><span class="ol">${AQ.classes[k].name}<em>${AQ.statInfo[AQ.classes[k].stat][0]} +1</em></span><span class="od">${AQ.classes[k].desc}</span></div>`).join('');
-  let cls=Object.keys(AQ.classes)[0];
-  $('#clsList').addEventListener('click',e=>{const o=e.target.closest('[data-cls]');if(!o)return;cls=o.dataset.cls;$('#clsList').querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===o));});
-  const old=load();$('#btnCont').hidden=!old;
-  $('#btnNew').onclick=()=>show('scr-new');
-  $('#btnCont').onclick=()=>{S=load();if(!S)return;if(S.ended)ending();else next();};
-  $('#btnGo').onclick=()=>{S=newState($('#inName').value.trim().slice(0,12),cls,diff);queueEvents(1);next();};
+  const inMain=x=>(x.camp||'main')==='main';
+  $('#cntStage').textContent=AQ.stages.filter(s=>inMain(s)&&!s.cls).length+2;$('#cntEvent').textContent=AQ.events.filter(inMain).length;$('#cntCodex').textContent=Object.keys(AQ.codex).filter(i=>inMain(AQ.codex[i])).length;$('#cntBank').textContent=AQ.bank.filter(inMain).length;
+  /* 본편의 타이틀과 시작 화면 문구는 index.html에 적힌 그대로다. 다른 캠페인은 자기 title과 start로 그 자리를 덮는다 */
+  CAMPS.main.title={eyebrow:$('#tEyebrow').innerHTML,lede:$('#tLede').innerHTML,rows:$('#tRows').innerHTML,note:$('#tNote').innerHTML};
+  CAMPS.main.start={eyebrow:$('#nEyebrow').innerHTML,h:$('#nTitle').innerHTML,cls:$('#nCls').innerHTML,note:$('#nNote').innerHTML,go:$('#btnGo').innerHTML};
+  /* 이 변경 전에 끝낸 판이 저장에 남아 있으면 요약을 만들어 둔다 */
+  Object.keys(CAMPS).forEach(id=>{if(CAMPS[id].record&&!record(id)){const o=load(id);if(o&&o.ended)keepRecord(CAMPS[id],o);}});
+  const ids=['main'].concat(Object.keys(CAMPS).filter(id=>id!=='main'&&CAMPS[id].ready));
+  let camp=null,diff='mid',cls=null;
+  const mark=(box,key,v)=>$(box).querySelectorAll('[data-'+key+']').forEach(x=>x.classList.toggle('on',x.dataset[key]===v));
+  /* 캠페인을 고른다. 타이틀의 소개와 시작 화면의 난이도·출신 목록이 그 캠페인 것으로 바뀐다 */
+  function pickCamp(id){
+    id=ids.indexOf(id)>=0?id:'main';
+    if(id!==camp){
+      camp=id;const k=CAMPS[id],t=k.title,n=k.start,dt=k.diff||AQ.diff;diff='mid';cls=Object.keys(k.classes)[0];
+      mark('#campList','camp',id);
+      $('#tEyebrow').innerHTML=t.eyebrow;$('#tLede').innerHTML=t.lede;$('#tRows').innerHTML=Array.isArray(t.rows)?t.rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join(''):t.rows;$('#tNote').innerHTML=t.note;
+      $('#nEyebrow').innerHTML=n.eyebrow;$('#nTitle').innerHTML=n.h;$('#nCls').innerHTML=n.cls;$('#btnGo').innerHTML=n.go;
+      $('#diffList').innerHTML=Object.keys(dt).map(d=>`<div class="opt${d===diff?' on':''}" role="button" tabindex="0" data-diff="${d}"><span class="ol">${dt[d].n}</span><span class="od">${dt[d].d}</span></div>`).join('');
+      $('#clsList').innerHTML=Object.keys(k.classes).map(c=>`<div class="opt${c===cls?' on':''}" role="button" tabindex="0" data-cls="${c}"><span class="ol">${k.classes[c].name}<em>${k.statInfo[k.classes[c].stat][0]} +1</em></span><span class="od">${k.classes[c].desc}</span></div>`).join('');
+    }
+    $('#btnCont').hidden=!load(camp);
+  }
+  $('#campList').innerHTML=ids.map(id=>`<button type="button" data-camp="${id}">${CAMPS[id].name}</button>`).join('');$('#campList').hidden=ids.length<2;
+  $('#campList').addEventListener('click',e=>{const b=e.target.closest('[data-camp]');if(b)pickCamp(b.dataset.camp);});
+  $('#diffList').addEventListener('click',e=>{const o=e.target.closest('[data-diff]');if(!o)return;diff=o.dataset.diff;mark('#diffList','diff',diff);});
+  $('#clsList').addEventListener('click',e=>{const o=e.target.closest('[data-cls]');if(!o)return;cls=o.dataset.cls;mark('#clsList','cls',cls);});
+  let last=null;try{last=localStorage.getItem(LAST);}catch(e){}
+  pickCamp(last);
+  $('#btnNew').onclick=()=>{const n=CAMPS[camp].start;$('#nNote').innerHTML=typeof n.note==='function'?n.note():n.note;show('scr-new');};
+  $('#btnCont').onclick=()=>{S=load(camp);if(!S)return;if(S.ended)ending();else next();};
+  $('#btnGo').onclick=()=>{S=newGame(camp,$('#inName').value.trim().slice(0,12),cls,diff);queueEvents(1);next();};
   $('#btnBack').onclick=()=>show('scr-title');
-  $('#mapBody').addEventListener('click',e=>{if(e.target.closest('[data-home]')){save();$('#btnCont').hidden=false;show('scr-title');return;}const n=e.target.closest('.node.open');if(n)startStage(n.dataset.id);});
-  $('#tSheet').onclick=()=>openSheet(assaySheet());
+  $('#mapBody').addEventListener('click',e=>{if(e.target.closest('[data-home]')){save();pickCamp(S.camp);show('scr-title');return;}const n=e.target.closest('.node.open');if(n)startStage(n.dataset.id);});
+  $('#tSheet').onclick=()=>openSheet(K().sheet(S));
   $('#tCodex').onclick=()=>openSheet(codexSheet());
   $('#tShop').onclick=()=>openSheet(shopSheet());
   $('#tStat').onclick=()=>openSheet(statSheet());
@@ -431,7 +501,7 @@ function boot(data){
     closeSheet();
   });
   $('#btnEndCodex').onclick=()=>openSheet(codexSheet());
-  $('#btnRestart').onclick=()=>{wipe();S=null;$('#btnCont').hidden=true;show('scr-title');};
+  $('#btnRestart').onclick=()=>{const c=S.camp;wipe(c);S=null;pickCamp(c);show('scr-title');};
   document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('opt')){e.preventDefault();e.target.click();}});
   try{if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>({save:mem}));}catch(e){}
   show('scr-title');

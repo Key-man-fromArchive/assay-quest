@@ -12,7 +12,8 @@ AQ.diff={
   mid:{i:1,n:'중급',d:'기본 난이도. 힌트를 쓰면 그 문제의 경험치가 절반이 된다. 최적 온도와 농도가 판마다 다르다.',budget:[1400,1400],deadline:[60,60],trust:50,hint:'half',events:6,noise:1,contam:1,out:1,warn:0,cand:4,panel:8,cite:1.15,admit:0.75,appr:15,cond:50,bq:2,desc:0,r2:0.98},
   hard:{i:2,n:'고급',d:'예산과 기한이 빠듯하다. 힌트가 없다. 후보가 늘고 결함 경고가 덜 보인다. 실험 편차와 오염이 크고, 결재에서 즉석 질문이 나온다.',budget:[1150,1200],deadline:[55,56],trust:45,hint:'none',events:8,noise:1.3,contam:1.6,out:1.5,warn:1,cand:5,panel:7,cite:1.05,admit:0.6,appr:10,cond:42,bq:4,desc:0,r2:0.99}
 };
-AQ.D=S=>AQ.diff[(S&&S.diff)||'mid'];
+/* 지금 판의 난이도. 캠페인이 자기 난이도 표(diff)를 가지고 있으면 그것을 쓴다 */
+AQ.D=S=>{const c=S&&AQ.camps&&AQ.camps[S.camp];return ((c&&c.diff)||AQ.diff)[(S&&S.diff)||'mid'];};
 
 /* ── 서열 ── */
 const B='ACGT';

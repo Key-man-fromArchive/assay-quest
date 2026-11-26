@@ -14,6 +14,7 @@ qPCR 진단키트 개발 과정을 따라가는 교육용 RPG. 신입 연구원�
 ## 계획
 
 - [DLC 1 기획서 · 출시 이후](docs/planning/dlc1-after-launch.md): 허가 뒤의 1년. 인허가, 생산, 영업, 대리점 관리. 초안이다.
+- DLC 1의 뼈대(`js/dlc1.js`)가 들어 있다. 자리, 계기, 분기, 단계의 이름과 순서만 있고 내용은 아직 없다. 주소 끝에 `?dev=dlc1`을 붙이면 타이틀에서 고를 수 있다. 붙이지 않으면 본편만 보인다.
 
 ## 실행
 
@@ -23,7 +24,7 @@ qPCR 진단키트 개발 과정을 따라가는 교육용 RPG. 신입 연구원�
 python3 -m http.server 8000   # http://localhost:8000
 ```
 
-진행 상황은 브라우저의 localStorage에 단계 단위로 저장된다. 기기나 브라우저를 바꾸면 이어지지 않는다.
+진행 상황은 브라우저의 localStorage에 단계 단위로, 캠페인마다 따로 저장된다. 기기나 브라우저를 바꾸면 이어지지 않는다.
 
 ## 구성
 
@@ -38,7 +39,8 @@ python3 -m http.server 8000   # http://localhost:8000
 | `js/jobs.js` | 출신별 직무 과제 |
 | `js/events.js` | 돌발 사건 |
 | `js/story.js` | 막간 장면과 끝난 뒤의 이야기 |
-| `js/game.js` | 진행 엔진, 저장, 자동 플레이 |
+| `js/dlc1.js` | DLC 1 「출시 이후」의 뼈대 |
+| `js/game.js` | 진행 엔진, 캠페인 등록과 본편 캠페인, 저장, 자동 플레이 |
 
 ## 내용 고치기
 
@@ -63,6 +65,29 @@ python3 -m http.server 8000   # http://localhost:8000
 - **난이도**: `js/scenario.js`의 `AQ.diff`.
 - **연구노트**: `js/data.js`의 `N(id, 장, 제목, 본문)` 한 줄이고, 단계나 문제의 `cx: ['id']`로 열린다.
 
+## 캠페인을 더하는 법
+
+본편과 DLC는 같은 엔진 위의 서로 다른 캠페인이다. 캠페인은 자기 파일에서 `AQ.camps.<id>`에 객체 하나를 넣고, 자기 단계·돌발 사건·막간·노트·구매 품목에 `camp: '<id>'`를 붙인다. `camp`가 없는 것은 본편 것이다. 파일은 `index.html`에서 `js/game.js`보다 먼저 싣는다. `js/dlc1.js`가 가장 작은 예다.
+
+| 항목 | 뜻 |
+|---|---|
+| `name`, `ready` | 타이틀에 보이는 이름. `ready`가 참이어야 고를 수 있다. 고를 수 있는 캠페인이 하나뿐이면 고르는 줄은 나오지 않는다 |
+| `save`, `sv` | 저장 키와 저장 형식의 번호. 저장은 캠페인마다 따로다 |
+| `ch`, `lastCh`, `autoEnd` | 장(분기)의 이름, 마지막 장의 번호. `autoEnd`가 참이면 결재 단계가 없는 장도 단계를 다 마치면 닫힌다 |
+| `classes`, `statInfo`, `stats` | 출신(자리), 능력치의 이름과 설명, 시작 능력치 |
+| `diff` | 난이도 표. 없으면 본편의 `AQ.diff`를 쓴다 |
+| `hud(S)`, `lab`, `meta(S)` | 계기 띠의 칸, 증감 표시에 쓰는 이름과 단위, 지도의 진행 한 줄(없어도 된다) |
+| `sheetName`, `sheet(S)`, `noteName`, `noteHint`, `shopName` | 지도 아래 도구의 이름과 내용. 노트나 구매 품목이 하나도 없으면 그 버튼은 숨는다 |
+| `mentor`, `clsQuiz`, `quizStat`, `quizNote(n)`, `warnStat` | 힌트를 주는 인물, 출신별 문제의 표지, 문제에서 오답을 지우는 능력치와 그 안내문, 선택지의 경고를 보여 주는 능력치 |
+| `title`, `start` | 타이틀과 시작 화면의 문구. 본편 것은 `index.html`에 적힌 그대로다 |
+| `newState(b)` | 엔진이 만든 기본 상태 `b`에 캠페인의 상태를 얹어 돌려준다 |
+| `spend(S, 돈, 기간)` | 비용을 치르는 방식. 없으면 그대로 뺀다 |
+| `setupChapter(S, n)`, `chapterEnd(S, ch, avg)` | 다음 장을 열 때의 준비, 장을 닫을 때 보여 줄 정리 화면(`{html, close}`) |
+| `end(S)` | 엔딩 화면의 HTML |
+| `record(S)` | 끝낸 판의 요약. 처음부터 다시 해도 남고, 다른 캠페인이 `AQ.E.record('<id>')`로 읽는다. DLC 1이 본편에서 끝낸 키트의 약점을 이렇게 물려받는다 |
+
+엔진(`js/game.js`)을 고친 뒤에는 본편 자동 플레이를 다시 돌려 본편이 그대로인지 확인한다.
+
 ## 검증
 
 브라우저 콘솔에서 자동으로 끝까지 진행시킬 수 있다. 내용을 고친 뒤 오류가 없는지 볼 때 쓴다.
@@ -72,4 +97,5 @@ AQ.bot('best', 'mol', null, 'hard')   // 방식, 출신(mol·cli·bio·eng), 멈
 AQ.bot('worst')                       // 가장 나쁜 선택만
 AQ.bot('rand')                        // 무작위
 AQ.bot('mix')                         // 좋은 선택과 무작위를 섞어서
+AQ.bot('best', 'ra', null, 'mid', 'dlc1')   // 다섯째는 캠페인. DLC 1은 ?dev=dlc1 로 열었을 때만 된다 (자리: ra·prod·sales·chan)
 ```

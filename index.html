@@ -102,7 +102,7 @@ h3{font-size:12px;letter-spacing:.08em;color:var(--mute);font-weight:500;margin-
 .node .lk{font-size:11px;color:var(--mute)}
 .node.boss .no{font-size:11px;border-color:var(--seal);color:var(--seal);font-family:var(--body);font-weight:700}
 .node.boss.open .no{background:var(--seal);color:#fff}
-.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 16px 14px;flex:none}
+.tools{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;padding:8px 16px 14px;flex:none}
 .tools button{height:46px;border:1.5px solid var(--ink);background:var(--sheet);font-size:12.5px;font-weight:600;border-radius:3px;line-height:1.2}
 .tools button.hot{background:var(--seal);color:#fff;border-color:var(--seal)}
 
@@ -255,15 +255,16 @@ figcaption{font-size:12px;font-weight:600}
 
   <section id="scr-title" class="scr">
     <div class="scroll title">
-      <p class="eyebrow">qPCR 진단키트 개발 RPG</p>
+      <p class="eyebrow" id="tEyebrow">qPCR 진단키트 개발 RPG</p>
       <h1>어세이<br>퀘스트</h1>
-      <p class="lede">신입 연구원이 되어 진단키트를 처음부터 끝까지 만든다. 타깃을 고르고, 올리고를 설계하고, 실험하고, 결재란에 도장 넷을 받는다.</p>
+      <div class="seg" id="campList" role="group" aria-label="캠페인" hidden></div>
+      <p class="lede" id="tLede">신입 연구원이 되어 진단키트를 처음부터 끝까지 만든다. 타깃을 고르고, 올리고를 설계하고, 실험하고, 결재란에 도장 넷을 받는다.</p>
       <div class="doc">
         <table class="appr" aria-label="결재란">
           <tr><th>담당</th><th>책임</th><th>QA</th><th>심사</th></tr>
           <tr><td><span class="seal sm ghost">인</span></td><td><span class="seal sm ghost">인</span></td><td><span class="seal sm ghost">인</span></td><td><span class="seal sm ghost">인</span></td></tr>
         </table>
-        <dl>
+        <dl id="tRows">
           <dt>1장</dt><dd>녹시박터 검출 키트 · 싱글플렉스 qPCR</dd>
           <dt>2장</dt><dd>열성 질환 4-플렉스 패널 · 멀티플렉스 RT-qPCR</dd>
           <dt>난이도</dt><dd>초급 · 중급 · 고급. 후보와 최적 조건은 시작할 때마다 달라진다</dd>
@@ -271,7 +272,7 @@ figcaption{font-size:12px;font-weight:600}
           <dt>분량</dt><dd><b id="cntStage">20</b>단계 · 문제 <b id="cntBank">185</b>문항 · 돌발 사건 <b id="cntEvent">43</b>종 · 연구노트 <b id="cntCodex">92</b>항목</dd>
         </dl>
       </div>
-      <p class="mute">병원체, 서열, 수치는 모두 가상이다. 실험 결과는 개념을 보여 주려고 단순화한 모델이 만든다.</p>
+      <p class="mute" id="tNote">병원체, 서열, 수치는 모두 가상이다. 실험 결과는 개념을 보여 주려고 단순화한 모델이 만든다.</p>
       <div class="foot">
         <button type="button" class="btn main" id="btnNew">새로 시작</button>
         <button type="button" class="btn ghost" id="btnCont" hidden>이어하기</button>
@@ -281,14 +282,14 @@ figcaption{font-size:12px;font-weight:600}
 
   <section id="scr-new" class="scr" hidden>
     <div class="scroll">
-      <p class="eyebrow">입사 서류</p>
-      <h2>어떤 신입인가</h2>
+      <p class="eyebrow" id="nEyebrow">입사 서류</p>
+      <h2 id="nTitle">어떤 신입인가</h2>
       <label class="field" for="inName">이름<input id="inName" type="text" maxlength="12" placeholder="신입" autocomplete="off"></label>
       <h3>난이도</h3>
       <div class="opts" id="diffList"></div>
-      <h3>출신</h3>
+      <h3 id="nCls">출신</h3>
       <div class="opts" id="clsList"></div>
-      <p class="mute">출신에 따라 능력치 하나가 1 높게 시작하고, 전공 문제와 직무 과제, 돌발 사건이 달라진다. 레벨이 오르면 능력치는 어느 것이든 올릴 수 있다.</p>
+      <p class="mute" id="nNote">출신에 따라 능력치 하나가 1 높게 시작하고, 전공 문제와 직무 과제, 돌발 사건이 달라진다. 레벨이 오르면 능력치는 어느 것이든 올릴 수 있다.</p>
       <div class="foot">
         <button type="button" class="btn main" id="btnGo">입사한다</button>
         <button type="button" class="btn ghost" id="btnBack">뒤로</button>
@@ -336,6 +337,7 @@ figcaption{font-size:12px;font-weight:600}
 <script src="js/jobs.js"></script>
 <script src="js/events.js"></script>
 <script src="js/story.js"></script>
+<script src="js/dlc1.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
