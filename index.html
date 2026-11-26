@@ -57,6 +57,9 @@ h3{font-size:12px;letter-spacing:.08em;color:var(--mute);font-weight:500;margin-
 
 /* 타이틀과 시작 */
 .title{gap:16px;padding-top:28px}
+.mast{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.mast-t{display:flex;flex-direction:column;gap:16px;min-width:0}
+.brand{width:clamp(84px,26vw,128px);height:auto;flex:none}
 .lede{font-size:15px;max-width:30em}
 .doc{background:var(--sheet);border:1.5px solid var(--ink)}
 .appr{width:100%;border-collapse:collapse}
@@ -255,8 +258,13 @@ figcaption{font-size:12px;font-weight:600}
 
   <section id="scr-title" class="scr">
     <div class="scroll title">
-      <p class="eyebrow" id="tEyebrow">qPCR 진단키트 개발 RPG</p>
-      <h1>어세이<br>퀘스트</h1>
+      <div class="mast">
+        <div class="mast-t">
+          <p class="eyebrow" id="tEyebrow">qPCR 진단키트 개발 RPG</p>
+          <h1>어세이<br>퀘스트</h1>
+        </div>
+        <img class="brand" src="img/invirustech-logo.png" alt="InVirusTech" width="420" height="438">
+      </div>
       <div class="seg" id="campList" role="group" aria-label="캠페인" hidden></div>
       <p class="lede" id="tLede">신입 연구원이 되어 진단키트를 처음부터 끝까지 만든다. 타깃을 고르고, 올리고를 설계하고, 실험하고, 결재란에 도장 넷을 받는다.</p>
       <div class="doc">
