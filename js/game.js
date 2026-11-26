@@ -107,11 +107,11 @@ function assaySheet(){
   const A=S.assay,f=S.facts;
   const row=(k,v)=>`<tr><th>${k}</th><td>${v}</td></tr>`;
   const deb=Object.keys(A.d).filter(k=>A.d[k]&&A.known[k]).map(k=>`<li><b>${AQ.debuffs[k].n}</b>${AQ.debuffs[k].d}${A.doc[k]?' <em>사용설명서에 한계로 적음</em>':''}</li>`).join('');
-  let h=`<p class="eyebrow">어세이 시트</p><h2>녹시박터 싱글플렉스</h2><table class="spec wide">${row('타깃',A.target?AQ.gene(S).n:'미정')}${row('구간',A.region||'미정')}${row('올리고',A.F?[A.F,A.R,A.P].filter(Boolean).join(' · '):'미정')}${row('어닐링',A.ta+'°C')}${row('프라이머 F / R',A.cF+' / '+A.cR+' nM')}${A.mg?row('Mg²⁺',A.mg+' mM'):''}${row('효율',f.std?(f.std.E*100).toFixed(1)+'% · R² '+f.std.r2.toFixed(3):'미측정')}${row('LoD',f.lod?f.lod.v+' 카피/반응 · '+f.lod.n+'반복':'미측정')}</table><h3>발견된 약점</h3>${deb?`<ul class="deb">${deb}</ul>`:'<p class="mute">아직 없다. 숨은 문제는 실험을 해야 드러난다.</p>'}`;
+  let h=`<p class="eyebrow">어세이 시트</p><h2>녹시박터 싱글플렉스</h2><table class="spec wide">${row('타깃',A.target?AQ.gene(S).n:'미정')}${row('구간',A.region||'미정')}${row('올리고',A.F?[A.F,A.R,A.P].filter(Boolean).join(' · '):'미정')}${row('어닐링',A.ta+'°C')}${row('프라이머 F / R',A.cF+' / '+A.cR+' nM')}${A.mg?row('Mg²⁺',A.mg+' mM'):''}${row('효율',f.std?(f.std.E*100).toFixed(1)+'% · R² '+f.std.r2.toFixed(3):'미측정')}${row('LoD',f.lod?f.lod.v+' 카피/반응 · '+f.lod.n+'반복':'미측정')}</table><h3>발견된 약점</h3>${deb?`<ul class="deb">${deb}</ul>`:'<p class="mute">아직 없어요. 숨은 문제는 실험을 해야 드러나요.</p>'}`;
   if(S.ch===2){
     const m=S.multi,nm={LVA:'루덴스 A',LVB:'루덴스 B',NXB:'녹시박터',IC:'내부대조'};
     const md=Object.keys(m.d).filter(k=>m.d[k]&&m.known[k]).map(k=>`<li><b>${AQ.debuffs[k].n}</b>${AQ.debuffs[k].d}</li>`).join('');
-    h+=`<h2 class="mt">4-플렉스 패널</h2><table class="spec wide">${Object.keys(nm).map(t=>row(nm[t],(m.dyes[t]?DY[m.dyes[t]]:'채널 미정')+' · 세트 '+m.sets[t])).join('')}${row('기준 형광',m.passive==null?'미정':m.passive==='none'?'사용 안 함':'ROX')}${row('마스터믹스',m.mmix==='multi'?'멀티플렉스 전용':'일반')}${row('색 보정',m.comp?'완료':'안 함')}${row('녹시박터 프라이머',m.plim+' nM')}</table><h3>발견된 약점</h3>${md?`<ul class="deb">${md}</ul>`:'<p class="mute">아직 없다.</p>'}`;
+    h+=`<h2 class="mt">4-플렉스 패널</h2><table class="spec wide">${Object.keys(nm).map(t=>row(nm[t],(m.dyes[t]?DY[m.dyes[t]]:'채널 미정')+' · 세트 '+m.sets[t])).join('')}${row('기준 형광',m.passive==null?'미정':m.passive==='none'?'사용 안 함':'ROX')}${row('마스터믹스',m.mmix==='multi'?'멀티플렉스 전용':'일반')}${row('색 보정',m.comp?'완료':'안 함')}${row('녹시박터 프라이머',m.plim+' nM')}</table><h3>발견된 약점</h3>${md?`<ul class="deb">${md}</ul>`:'<p class="mute">아직 없어요.</p>'}`;
   }
   return h;
 }
@@ -140,7 +140,7 @@ function statSheet(){
 }
 
 /* ── 단계 진행 ── */
-function evStage(e){return {id:'ev:'+e.id,event:true,job:!!e.cls,ch:0,title:e.title,sub:'돌발 사건',steps:[{t:'say',who:e.who||'sys',lines:e.text},{t:'choice',q:e.q||'어떻게 할까?',opts:e.opts,why:e.why,cx:e.cx,hint:e.hint}]};}
+function evStage(e){return {id:'ev:'+e.id,event:true,job:!!e.cls,ch:0,title:e.title,sub:'돌발 사건',steps:[{t:'say',who:e.who||'sys',lines:e.text},{t:'choice',q:e.q||'어떻게 할까요?',opts:e.opts,why:e.why,cx:e.cx,hint:e.hint}]};}
 /* 문제 은행에서 뽑는다. 난이도에 따라 수준이 달라지고, 출신에 맞는 문제가 먼저 나온다 */
 function drawQ(d){
   const i=D().i,n=Array.isArray(d.n)?d.n[i]:(d.n==null?1:d.n),p=Array.isArray(d.p)?d.p[i]:d.p;
@@ -222,7 +222,7 @@ function rQuiz(st){
     b.querySelectorAll('.opt').forEach((e,j)=>{if(opts[j].ok)e.classList.add('right');else if(j===sel)e.classList.add('wrong');});
     L.score+=ok?2:0;L.max+=2;L.xp+=ok?20:5;if(st._id)S.asked[st._id]=1;if(st.cx)G.codex.apply(null,st.cx);if(st.after)st.after(ok,S,L,G);
     if(bq){if(!ok){const w=L.w||11;L.sus=clamp(L.sus+0.5*w,0,120);L.me=clamp(L.me-10,0,100);L.weak.push('즉석 질문에서 막힌 기초 지식');}gz();}
-    push(outcome(ok?2:0,ok?'':'답은 「'+opts.find(o=>o.ok).l+'」.',val(st.why),'','',bq?['막힘 없이 답했다','','답이 막혔다']:['정답','','오답']));
+    push(outcome(ok?2:0,ok?'':'답은 「'+opts.find(o=>o.ok).l+'」.',val(st.why),'','',bq?['막힘 없이 답했어요','','답이 막혔어요']:['정답','','오답']));
     setBar({label:'다음',fn:()=>{if(bq&&L.me<=0)cur.i=cur.steps.length-2;advance();}});
   }
   setBar({label:'답 확정',fn:confirm,off:true});
@@ -235,7 +235,7 @@ function rExp(st,runNo,prev,fix){
   push(b);
   const ready=()=>ctl.every(c=>p[c.id]!=null);
   const costOf=()=>ready()&&st.cost?st.cost(p,S,L):[0,0];
-  const upd=()=>{const c=costOf();b.querySelector('.cost').textContent=ready()?(c[0]||c[1]?`이 조건의 비용: ${fmt(c[0])}만원 · ${c[1]}일`:'비용 없음'):'조건을 모두 골라야 실행할 수 있다.';setBar({label:st.runLabel||'실험 실행',fn:run,off:!ready()});};
+  const upd=()=>{const c=costOf();b.querySelector('.cost').textContent=ready()?(c[0]||c[1]?`이 조건의 비용: ${fmt(c[0])}만원 · ${c[1]}일`:'비용 없음'):'조건을 모두 골라야 실행할 수 있어요.';setBar({label:st.runLabel||'실험 실행',fn:run,off:!ready()});};
   b.querySelectorAll('.seg button').forEach(btn=>{btn.onclick=()=>{if(b.classList.contains('lock'))return;const c=ctl[+btn.parentNode.dataset.c];p[c.id]=val(c.o)[+btn.dataset.o][0];btn.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===btn));upd();};});
   function run(){
     if(!ready())return;const before=snap(),c=costOf();G.spend(c[0],c[1]);b.classList.add('lock');
@@ -287,7 +287,7 @@ function rAssign(st){
   push(b);
   const dup=()=>{if(!st.uniq)return false;const vs=Object.keys(map).map(k=>map[k]);return new Set(vs).size<vs.length;};
   const full=()=>rows.every(r=>map[r.id]!=null);
-  const upd=()=>{b.querySelector('.cost').textContent=dup()?'같은 것을 두 번 골랐다. 하나씩만 쓸 수 있다.':'';setBar({label:st.go||'이렇게 정한다',fn:confirm,off:!full()||dup()});};
+  const upd=()=>{b.querySelector('.cost').textContent=dup()?'같은 것을 두 번 골랐어요. 하나씩만 쓸 수 있어요.':'';setBar({label:st.go||'이렇게 정해요',fn:confirm,off:!full()||dup()});};
   const set=(ri,oi)=>{if(oi<0||b.classList.contains('lock'))return;map[rows[ri].id]=ro(rows[ri])[oi][0];b.querySelectorAll('.seg')[ri].querySelectorAll('button').forEach((x,j)=>x.classList.toggle('on',j===oi));upd();};
   b.querySelectorAll('.seg button').forEach(btn=>{btn.onclick=()=>set(+btn.parentNode.dataset.r,+btn.dataset.o);});
   function confirm(){
@@ -312,22 +312,22 @@ function rObj(st){
   const L=cur.L,e=st.ev(S),b=el('div','blk ask obj'),os=R.shuffle(st.opts),Dd=D();
   b.innerHTML=head(cur.st.boss)+`<p class="q">${tx(val(st.q))}</p>${e.reveal?`<p class="reveal">${tx(e.reveal)}</p>`:''}<div class="ev"><b>내 자료</b>${tx(e.text)}</div><div class="opts">${os.map(o=>`<div class="opt" role="button" tabindex="0"><span class="ol">${tx(o.l)}</span></div>`).join('')}</div>`;
   push(b);let sel=-1;
-  const pick=i=>{if(b.classList.contains('lock'))return;sel=i;b.querySelectorAll('.opt').forEach((x,j)=>x.classList.toggle('on',j===i));setBar({label:'이렇게 답한다',fn:confirm});};
+  const pick=i=>{if(b.classList.contains('lock'))return;sel=i;b.querySelectorAll('.opt').forEach((x,j)=>x.classList.toggle('on',j===i));setBar({label:'이렇게 답해요',fn:confirm});};
   b.querySelectorAll('.opt').forEach((x,i)=>{x.onclick=()=>pick(i);});
   function confirm(){
     if(sel<0)return;b.classList.add('lock');const k=os[sel].k,w=L.w||11;let g,ds,dm,msg;
     if(k==='cite'){if(e.lvl===2){g=2;ds=-Dd.cite*w;dm=0;msg=st.win;}else if(e.lvl===1){g=1;ds=-0.3*w;dm=-8;msg=st.part;}else{g=0;ds=0.5*w;dm=-16;msg=st.lose;}}
     else if(k==='admit'){
-      if(e.lvl===2){g=1;ds=-0.6*w;dm=0;msg='충분한 자료를 가지고도 스스로 깎아내렸다. 상대가 자료를 넘겨 보다가 말한다. "이 정도면 됐는데, 왜 부족하다고 하지?"';}
-      else if(e.lvl===1){g=2;ds=-Dd.admit*w;dm=-2;msg='부족한 지점을 먼저 짚고 보완 계획을 냈다. 상대가 계획서에 날짜를 적는다.';}
-      else{g=1;ds=0;dm=-6;msg='근거가 없다는 것을 숨기지 않았다. 의심은 줄지 않았고, 보완 항목으로 적혔다.';}
-    }else{g=0;ds=0.9*w;dm=-18;G.trust(-5);msg=st.blf||'말이 길어질수록 상대의 표정이 굳는다. "자료로 답하세요."';}
+      if(e.lvl===2){g=1;ds=-0.6*w;dm=0;msg='충분한 자료를 가지고도 스스로 깎아내렸어요. 상대가 자료를 넘겨 보다가 말해요. "이 정도면 됐는데, 왜 부족하다고 하지?"';}
+      else if(e.lvl===1){g=2;ds=-Dd.admit*w;dm=-2;msg='부족한 지점을 먼저 짚고 보완 계획을 냈어요. 상대가 계획서에 날짜를 적어요.';}
+      else{g=1;ds=0;dm=-6;msg='근거가 없다는 것을 숨기지 않았어요. 의심은 줄지 않았고, 보완 항목으로 적혔어요.';}
+    }else{g=0;ds=0.9*w;dm=-18;G.trust(-5);msg=st.blf||'말이 길어질수록 상대의 표정이 굳어요. "자료로 답하세요."';}
     L.sus=clamp(L.sus+ds,0,120);L.me=clamp(L.me+dm,0,100);if(g<2)L.weak.push(st.name);
     L.score+=g;L.max+=2;L.xp+=g===2?18:g===1?10:4;if(st.cx)G.codex.apply(null,st.cx);gz();
     push(outcome(g,msg,st.lesson,'','',['방어 성공','절반의 방어','방어 실패']));
     setBar({label:'다음',fn:()=>{if(L.me<=0)cur.i=cur.steps.length-2;advance();}});
   }
-  setBar({label:'이렇게 답한다',fn:confirm,off:true});
+  setBar({label:'이렇게 답해요',fn:confirm,off:true});
   cur.ctl={auto(mode){const k=mode==='best'?(e.lvl===2?'cite':'admit'):mode==='worst'?'bluff':R.pick(['cite','admit','bluff']);pick(os.findIndex(o=>o.k===k));confirm();}};
 }
 function rVerdict(st){
@@ -385,7 +385,7 @@ function mainState(b){
     assay:{target:null,region:null,F:null,R:null,P:null,ta:60,cF:300,cR:300,under:0,over:0,mg:null,ext:0,pboost:0,cpg:1,inc0:0,snp:0,taOpt:sc.taOpt,mgOpt:sc.mgOpt,d:{dimer:0,xr:0,incl:0,long:0,lowsig:0,grun:0,tmgap:0},known:{},doc:{}},
     multi:{dyes:{},passive:null,sets:Object.assign({},sc.top),mmix:'std',pc:'400',comp:false,plim:400,enz:1,d:{xd:0,xt:1,cmp:2,rox:0},known:{}}});
 }
-function mainSpend(s,b,d){if(b>s.budget){s.budget+=600;s.trust=Math.max(0,s.trust-6);s.loans++;G.note('예산이 바닥났다. 추가 예산 품의를 올렸다. 예산 +600만원, 신뢰 −6.');}s.budget-=b;s.day+=d;}
+function mainSpend(s,b,d){if(b>s.budget){s.budget+=600;s.trust=Math.max(0,s.trust-6);s.loans++;G.note('예산이 바닥났어요. 추가 예산 품의를 올렸어요. 예산 +600만원, 신뢰 −6.');}s.budget-=b;s.day+=d;}
 function mainSetup(s,n){
   const v=s.flags.v1,Dd=AQ.diff[s.diff];s.budget+=Dd.budget[n-1];s.day=0;s.deadline=Dd.deadline[n-1]-(v==='조건부 승인'?5:v==='반려'?10:0);
   if(v==='반려')s.trust=clamp(s.trust-8,0,100);
@@ -393,34 +393,34 @@ function mainSetup(s,n){
 }
 function mainChapterEnd(s,ch,avg){
   const v=s.flags['v'+ch],cls=v==='승인'?'ok':v==='반려'?'rej':'cond';
-  const tail=v==='승인'?'녹시박터 키트는 시제품 생산으로 넘어갔다.':v==='반려'?'보완 실험을 하면서 다음 과제를 병행한다. 2장의 기한이 10일 줄어든다.':'보완 항목을 처리하면서 다음 과제를 병행한다. 2장의 기한이 5일 줄어든다.';
-  return {html:`<p class="eyebrow">1장 종료</p><h2>녹시박터 검출 키트</h2><div class="stamp ${cls}">${v}</div><table class="spec wide"><tr><th>평균 판단 점수</th><td>${avg}점</td></tr><tr><th>소요</th><td>${s.day}일 / 기한 ${s.deadline}일</td></tr><tr><th>남은 예산</th><td>${fmt(s.budget)}만원</td></tr></table><p>${tail}</p><p class="mute">남은 예산은 2장으로 넘어간다. 1장 어세이의 약점도 그대로 따라간다.</p>`,close:'2장으로'};
+  const tail=v==='승인'?'녹시박터 키트는 시제품 생산으로 넘어갔어요.':v==='반려'?'보완 실험을 하면서 다음 과제를 병행해요. 2장의 기한이 10일 줄어들어요.':'보완 항목을 처리하면서 다음 과제를 병행해요. 2장의 기한이 5일 줄어들어요.';
+  return {html:`<p class="eyebrow">1장 종료</p><h2>녹시박터 검출 키트</h2><div class="stamp ${cls}">${v}</div><table class="spec wide"><tr><th>평균 판단 점수</th><td>${avg}점</td></tr><tr><th>소요</th><td>${s.day}일 / 기한 ${s.deadline}일</td></tr><tr><th>남은 예산</th><td>${fmt(s.budget)}만원</td></tr></table><p>${tail}</p><p class="mute">남은 예산은 2장으로 넘어가요. 1장 어세이의 약점도 그대로 따라가요.</p>`,close:'2장으로'};
 }
 const mainLeft=s=>Object.keys(s.assay.d).filter(k=>s.assay.d[k]).concat(Object.keys(s.multi.d).filter(k=>s.multi.d[k]));   // 끝까지 남은 약점
 function mainEnd(){
   const f=S.flags,vs={'승인':6,'조건부 승인':-2,'반려':-14},late=(f.day1>f.dl1?3:0)+(f.day2>f.dl2?3:0),both=f.v1==='승인'&&f.v2==='승인',total=(f.avg1+f.avg2)/2+((vs[f.v1]||0)+(vs[f.v2]||0))/2-S.loans*3-late;
-  const rank=total>=90&&both?['S','수석 연구원감이다.']:total>=76?['A','과제를 믿고 맡길 수 있다.']:total>=60?['B','한 사이클 더 돌면 된다.']:['C','다시 처음부터. 이번에는 NTC부터.'];
+  const rank=total>=90&&both?['S','수석 연구원감이에요.']:total>=76?['A','과제를 믿고 맡길 수 있어요.']:total>=60?['B','한 사이클 더 돌면 돼요.']:['C','다시 처음부터. 이번에는 NTC부터.'];
   const st=k=>`<span class="stamp sm ${f[k]==='승인'?'ok':f[k]==='반려'?'rej':'cond'}">${f[k]}</span>`;
   const weak=AQ.stages.slice().sort((a,b)=>a.ch-b.ch||a.o-b.o).filter(s=>S.done[s.id]&&(S.done[s.id].grade==='B'||S.done[s.id].grade==='C')).map(s=>`<li>${s.ch}장 · ${s.title} <i>${S.done[s.id].pct}점</i></li>`).join('');
   const left=mainLeft(S).map(k=>`<li><b>${AQ.debuffs[k].n}</b>${AQ.debuffs[k].d}</li>`).join('');
   const ids=cxIds(),got=ids.filter(i=>S.codex[i]).length,all=ids.length;
-  const check=['NTC 없는 런은 버리는 런이다.','타깃의 특이도는 조건이 아니라 서열로 얻는다.','프로브 방식에서도 다이머는 감도를 깎는다.','효율은 표준곡선의 기울기로, 5포인트 3반복 이상으로 말한다.','LoD는 한 번의 양성이 아니라 20반복 이상의 양성률이다.','배타성 패널에는 가장 틀리기 쉬운 근연종을 고농도로 넣는다.','찾지 못한 문제는 심사에서 남이 찾는다.','멀티플렉스의 성능은 멀티플렉스 조성에서 다시 잰다.','표적 음성에 내부대조까지 음성이면 음성이 아니라 무효다.','뺀 데이터는 뺀 이유와 함께 남긴다.'];
+  const check=['NTC 없는 런은 버리는 런이에요.','타깃의 특이도는 조건이 아니라 서열로 얻어요.','프로브 방식에서도 다이머는 감도를 깎아요.','효율은 표준곡선의 기울기로, 5포인트 3반복 이상으로 말해요.','LoD는 한 번의 양성이 아니라 20반복 이상의 양성률이에요.','배타성 패널에는 가장 틀리기 쉬운 근연종을 고농도로 넣어요.','찾지 못한 문제는 심사에서 남이 찾아요.','멀티플렉스의 성능은 멀티플렉스 조성에서 다시 재요.','표적 음성에 내부대조까지 음성이면 음성이 아니라 무효예요.','뺀 데이터는 뺀 이유와 함께 남겨요.'];
   const stp=k=>`<span class="stamp sm ${f[k]==='승인'?'ok':f[k]==='반려'?'rej':'cond'}" style="margin:0">${f[k]==='조건부 승인'?'조건부':f[k]}</span>`;
   return `<p class="eyebrow">개발 완료 보고서</p><h1 class="end-h">${esc(S.name)}</h1><p class="mute">${AQ.classes[S.cls].name} · ${D().n} · Lv.${S.lvl}</p><div class="doc"><table class="appr" aria-label="결재란"><tr><th>담당</th><th>책임</th><th>QA</th><th>심사</th></tr><tr><td><span class="seal sm">${esc(S.name.slice(0,1))}</span></td><td><span class="seal sm">서</span></td><td>${stp('v1')}</td><td>${stp('v2')}</td></tr></table></div><div class="seal big g${rank[0]}">${rank[0]}</div><p class="end-rank">${rank[1]}</p>
   <table class="spec wide"><tr><th>1장 결재</th><td>${st('v1')} 평균 ${f.avg1}점 · ${f.day1}일 / ${f.dl1}일</td></tr><tr><th>2장 결재</th><td>${st('v2')} 평균 ${f.avg2}점 · ${f.day2}일 / ${f.dl2}일</td></tr><tr><th>남은 예산</th><td>${fmt(S.budget)}만원${S.loans?' · 추가 품의 '+S.loans+'회':''}</td></tr><tr><th>신뢰</th><td>${S.trust}</td></tr><tr><th>연구노트</th><td>${got} / ${all} 항목</td></tr></table>
-  ${weak?`<h3>다시 보면 좋은 단계</h3><ul class="plain">${weak}</ul>`:''}${left?`<h3>끝까지 남은 약점</h3><ul class="deb">${left}</ul>`:'<h3>끝까지 남은 약점</h3><p class="mute">없다. 깨끗한 키트다.</p>'}
+  ${weak?`<h3>다시 보면 좋은 단계</h3><ul class="plain">${weak}</ul>`:''}${left?`<h3>끝까지 남은 약점</h3><ul class="deb">${left}</ul>`:'<h3>끝까지 남은 약점</h3><p class="mute">없어요. 깨끗한 키트예요.</p>'}
   ${AQ.epilogue(S)}<h3>실전 체크리스트</h3><ol class="check">${check.map(c=>`<li>${c}</li>`).join('')}</ol>
-  <p class="mute">이 게임의 병원체, 서열, 수치는 가상이고 모델은 단순화한 것이다. 실제 개발에서는 해당 가이드라인과 사내 절차를 따른다.</p>`;
+  <p class="mute">이 게임의 병원체, 서열, 수치는 가상이고 모델은 단순화한 거예요. 실제 개발에서는 해당 가이드라인과 사내 절차를 따라요.</p>`;
 }
 /* 캠페인이 엔진에 알려 주는 것. 항목의 뜻은 README의 「캠페인을 더하는 법」에 있다. 타이틀과 시작 화면의 문구(title, start)는 boot가 index.html에서 읽어 채운다 */
 CAMPS.main={
   id:'main',name:'본편',ready:true,save:'assay-quest-v2',sv:2,ch:CH,lastCh:2,
   classes:AQ.classes,statInfo:AQ.statInfo,stats:{hand:1,design:1,read:1,clean:1},mentor:'seo',
-  clsQuiz:'전공 문제',quizStat:'read',quizNote:n=>`해석력으로 오답 ${n}개를 지웠다.`,warnStat:'design',
+  clsQuiz:'전공 문제',quizStat:'read',quizNote:n=>`해석력으로 오답 ${n}개를 지웠어요.`,warnStat:'design',
   lab:{b:'예산',bu:'만원',d:'일정',du:'일',t:'신뢰'},
   hud:s=>[{l:'예산',v:fmt(s.budget),u:'만원'},{l:'일정',v:s.day,u:'/ '+s.deadline+'일',over:s.day>s.deadline},{l:'신뢰',v:s.trust}],
   meta:s=>`기한 ${s.deadline}일 가운데 ${s.day}일 사용`,
-  sheetName:'어세이 시트',sheet:assaySheet,noteName:'연구노트',noteHint:'전공 문제와 직무 과제에서만 열리는 항목이 있다.',shopName:'장비와 시약',
+  sheetName:'어세이 시트',sheet:assaySheet,noteName:'연구노트',noteHint:'전공 문제와 직무 과제에서만 열리는 항목이 있어요.',shopName:'장비와 시약',
   newState:mainState,spend:mainSpend,setupChapter:mainSetup,chapterEnd:mainChapterEnd,end:mainEnd,
   record:s=>({name:s.name,cls:s.cls,diff:s.diff,v:[s.flags.v1,s.flags.v2],deb:mainLeft(s)})
 };
