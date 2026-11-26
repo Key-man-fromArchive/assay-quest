@@ -1,0 +1,406 @@
+/* 어세이 퀘스트 · 진행 엔진 */
+(function(){
+'use strict';
+const AQ=window.AQ,P=AQ.P,M=AQ.M,R=AQ.R;
+const $=s=>document.querySelector(s);
+const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;};
+const fmt=n=>Math.round(n).toLocaleString('ko-KR');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const tx=s=>s==null?'':String(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/\n/g,'<br>');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const SAVE='assay-quest-v1';
+const CH={1:{name:'1장 · 싱글플렉스',sub:'녹시박터 검출 키트',budget:1500,deadline:60},2:{name:'2장 · 멀티플렉스',sub:'열성 질환 4-플렉스 패널',budget:1500,deadline:60}};
+const DY={FAM:'FAM',HEX:'HEX',ROX:'ROX',CY5:'Cy5'};
+let S=null,cur=null,barFn=null,secFn=null,sheetClose=null,mem=null;
+const val=x=>typeof x==='function'?x(S,cur?cur.L:{},G):x;
+const need=l=>70+30*l;
+
+/* ── 상태 ── */
+function newState(name,cls){
+  const st={hand:1,design:1,read:1,clean:1};st[AQ.classes[cls].stat]++;
+  return {v:1,name:name||'신입',cls,lvl:1,xp:0,sp:0,spPrompt:false,stats:st,budget:CH[1].budget,day:0,deadline:CH[1].deadline,trust:50,ch:1,done:{},
+    assay:{target:null,region:null,F:null,R:null,P:null,ta:60,conc:300,mg:null,ext:0,pboost:0,d:{dimer:0,xr:0,incl:0,long:0,lowsig:0,grun:0,tmgap:0},known:{},doc:{}},
+    multi:{dyes:{},passive:null,sets:{LVA:'A',LVB:'A',NXB:'A',IC:'A'},mmix:'std',pc:'400',comp:false,plim:400,enz:1,d:{xd:0,xt:1,cmp:2,rox:0},known:{}},
+    facts:{},flags:{},perks:{},codex:{},evq:[],evDone:{},loans:0,ended:false};
+}
+function queueEvents(ch){S.evq=R.shuffle(AQ.events.filter(e=>e.ch.indexOf(ch)>=0&&!S.evDone['ev:'+e.id]).map(e=>e.id)).slice(0,6);}
+function save(){mem=JSON.stringify(S);try{localStorage.setItem(SAVE,mem);}catch(e){}}
+function load(){let j=null;try{j=localStorage.getItem(SAVE);}catch(e){}j=j||mem;if(!j)return null;try{const o=JSON.parse(j);return o&&o.v===1?o:null;}catch(e){return null;}}
+function wipe(){mem=null;try{localStorage.removeItem(SAVE);}catch(e){}}
+function addXp(n){S.xp+=Math.round(n);let up=0;while(S.xp>=need(S.lvl)){S.xp-=need(S.lvl);S.lvl++;S.sp++;up++;}if(up)S.spPrompt=true;return up;}
+
+/* ── 콘텐츠가 쓰는 도구 ── */
+const G=AQ.G={
+  spend(b,d){b=Math.round(b||0);d=d||0;if(b>S.budget){S.budget+=600;S.trust=Math.max(0,S.trust-6);S.loans++;G.note('예산이 바닥났다. 추가 예산 품의를 올렸다. 예산 +600만원, 신뢰 −6.');}S.budget-=b;S.day+=d;hud();},
+  trust(n){S.trust=clamp(S.trust+n,0,100);hud();},
+  codex(){for(let i=0;i<arguments.length;i++){const id=arguments[i];if(AQ.codex[id]&&!S.codex[id]){S.codex[id]=1;if(cur)cur.L.cx.push(id);}}},
+  has(k){return !!S.perks[k];},
+  stat(k){return S.stats[k]+(k==='hand'&&S.perks.epip?1:0);},
+  sd(){return Math.max(0.08,0.34-0.06*G.stat('hand'));},
+  contam(L){if(L._ct)return false;let p=Math.max(0.02,0.15-0.03*S.stats.clean);if(S.perks.tips)p*=0.5;if(S.perks.ung)p*=0.3;if(Math.random()<p){L._ct=1;return true;}return false;},
+  know(k){S.assay.known[k]=1;},
+  knowM(k){S.multi.known[k]=1;},
+  note(t){if(cur&&!$('#scr-stage').hidden)push(el('div','blk note',tx(t)));}
+};
+
+/* ── 화면 공통 ── */
+function show(id){['scr-title','scr-new','scr-map','scr-stage','scr-end'].forEach(s=>{$('#'+s).hidden=s!==id;});}
+function hud(){
+  if(!S)return;
+  const h=`<div class="cell"><span>예산</span><b>${fmt(S.budget)}</b><i>만원</i></div><div class="cell${S.day>S.deadline?' over':''}"><span>일정</span><b>${S.day}</b><i>/ ${S.deadline}일</i></div><div class="cell"><span>신뢰</span><b>${S.trust}</b></div><div class="cell lv"><span>Lv.${S.lvl}</span><div class="xp"><i style="width:${Math.round(100*S.xp/need(S.lvl))}%"></i></div></div>`;
+  document.querySelectorAll('.hud').forEach(e=>{e.innerHTML=h;});
+}
+function setBar(o){
+  const m=$('#barMain'),s=$('#barSec');barFn=o.fn||null;m.textContent=o.label||'다음';m.disabled=!!o.off||!barFn;
+  if(o.sec){s.hidden=false;s.textContent=o.sec.label;secFn=o.sec.fn;}else{s.hidden=true;secFn=null;}
+}
+function push(b,quiet){$('#feed').appendChild(b);if(!quiet){try{b.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}}return b;}
+function snap(){return {b:S.budget,d:S.day,t:S.trust};}
+function delta(a){
+  const o=[],db=S.budget-a.b,dd=S.day-a.d,dt=S.trust-a.t;
+  if(db)o.push(`<span class="${db<0?'neg':'pos'}">예산 ${db>0?'+':'−'}${fmt(Math.abs(db))}만원</span>`);
+  if(dd)o.push(`<span class="neg">일정 +${dd}일</span>`);
+  if(dt)o.push(`<span class="${dt<0?'neg':'pos'}">신뢰 ${dt>0?'+':'−'}${Math.abs(dt)}</span>`);
+  return o.length?`<p class="chips">${o.join('')}</p>`:'';
+}
+function head(id){const c=AQ.cast[id]||AQ.cast.sys;return `<div class="who"><span class="av" style="--c:${c.color}">${c.av}</span><b>${c.name}</b></div>`;}
+function openSheet(html,o){o=o||{};$('#sheetCard').innerHTML=html+`<div class="sheet-foot"><button type="button" class="btn main" data-close>${o.close||'닫기'}</button></div>`;$('#sheet').hidden=false;$('#sheetCard').scrollTop=0;sheetClose=o.onClose||null;}
+function closeSheet(){$('#sheet').hidden=true;const f=sheetClose;sheetClose=null;if(f)f();}
+
+/* ── 지도 ── */
+function showMap(){
+  cur=null;save();show('scr-map');hud();
+  const ch=CH[S.ch],list=AQ.stages.filter(s=>s.ch===S.ch);let open=false;
+  const nodes=list.map((s,i)=>{
+    const d=S.done[s.id];let cls,right;
+    if(d){cls='done';right=`<span class="seal sm g${d.grade}">${d.grade}</span>`;}
+    else if(!open){open=true;cls='open';right='<span class="go">시작</span>';}
+    else{cls='lock';right='<span class="lk">잠김</span>';}
+    return `<button type="button" class="node ${cls}${s.boss?' boss':''}" data-id="${s.id}"${cls==='open'?'':' disabled'}><span class="no">${s.boss?'결재':i+1}</span><span class="nt"><b>${s.title}</b><i>${s.sub}</i></span>${right}</button>`;
+  }).join('');
+  $('#mapBody').innerHTML=`<div class="ch-head"><p class="eyebrow">${ch.name}<button type="button" class="link" data-home>처음 화면</button></p><h2>${ch.sub}</h2><p class="ch-meta">기한 ${S.deadline}일 가운데 ${S.day}일 사용 · ${list.filter(s=>S.done[s.id]).length} / ${list.length} 단계 완료</p></div><div class="nodes">${nodes}</div>`;
+  const got=Object.keys(S.codex).length,all=Object.keys(AQ.codex).length;
+  $('#tCodex').textContent=`연구노트 ${got}/${all}`;$('#tStat').textContent=S.sp>0?`능력치 +${S.sp}`:'능력치';$('#tStat').classList.toggle('hot',S.sp>0);
+  if(S.spPrompt&&S.sp>0){S.spPrompt=false;openSheet(statSheet());}
+}
+function assaySheet(){
+  const A=S.assay,f=S.facts,T={'16S':'16S rRNA 유전자',nlxA:'nlxA 독소 유전자',plasmid:'플라스미드 repA',gyrB:'gyrB'};
+  const row=(k,v)=>`<tr><th>${k}</th><td>${v}</td></tr>`;
+  const deb=Object.keys(A.d).filter(k=>A.d[k]&&A.known[k]).map(k=>`<li><b>${AQ.debuffs[k].n}</b>${AQ.debuffs[k].d}${A.doc[k]?' <em>사용설명서에 한계로 적음</em>':''}</li>`).join('');
+  let h=`<p class="eyebrow">어세이 시트</p><h2>녹시박터 싱글플렉스</h2><table class="spec wide">${row('타깃',A.target?T[A.target]:'미정')}${row('구간',A.region||'미정')}${row('올리고',A.F?[A.F,A.R,A.P].filter(Boolean).join(' · '):'미정')}${row('어닐링',A.ta+'°C')}${row('프라이머',A.conc+' nM')}${A.mg?row('Mg²⁺',A.mg+' mM'):''}${row('효율',f.std?(f.std.E*100).toFixed(1)+'% · R² '+f.std.r2.toFixed(3):'미측정')}${row('LoD',f.lod?f.lod.v+' 카피/반응 · '+f.lod.n+'반복':'미측정')}</table><h3>발견된 약점</h3>${deb?`<ul class="deb">${deb}</ul>`:'<p class="mute">아직 없다. 숨은 문제는 실험을 해야 드러난다.</p>'}`;
+  if(S.ch===2){
+    const m=S.multi,nm={LVA:'루덴스 A',LVB:'루덴스 B',NXB:'녹시박터',IC:'내부대조'};
+    const md=Object.keys(m.d).filter(k=>m.d[k]&&m.known[k]).map(k=>`<li><b>${AQ.debuffs[k].n}</b>${AQ.debuffs[k].d}</li>`).join('');
+    h+=`<h2 class="mt">4-플렉스 패널</h2><table class="spec wide">${Object.keys(nm).map(t=>row(nm[t],(m.dyes[t]?DY[m.dyes[t]]:'채널 미정')+' · 세트 '+m.sets[t])).join('')}${row('기준 형광',m.passive==null?'미정':m.passive==='none'?'사용 안 함':'ROX')}${row('마스터믹스',m.mmix==='multi'?'멀티플렉스 전용':'일반')}${row('색 보정',m.comp?'완료':'안 함')}${row('녹시박터 프라이머',m.plim+' nM')}</table><h3>발견된 약점</h3>${md?`<ul class="deb">${md}</ul>`:'<p class="mute">아직 없다.</p>'}`;
+  }
+  return h;
+}
+function codexSheet(){
+  const ids=Object.keys(AQ.codex),got=ids.filter(i=>S.codex[i]);
+  let h=`<p class="eyebrow">연구노트</p><h2>${got.length} / ${ids.length} 항목</h2>`;
+  [1,2].forEach(c=>{
+    const list=ids.filter(i=>AQ.codex[i].c===c),mine=list.filter(i=>S.codex[i]);
+    h+=`<h3>${CH[c].name}</h3>`+mine.map(i=>`<div class="cx-i"><b>${AQ.codex[i].t}</b><p>${AQ.codex[i].b}</p></div>`).join('')+(mine.length<list.length?`<p class="mute">아직 적지 않은 항목 ${list.length-mine.length}개</p>`:'');
+  });
+  return h;
+}
+function shopSheet(){
+  return `<p class="eyebrow">구매 품의</p><h2>장비와 시약</h2><p class="mute">예산 ${fmt(S.budget)}만원</p>`+Object.keys(AQ.perks).filter(k=>!AQ.perks[k].ch||AQ.perks[k].ch<=S.ch).map(k=>{
+    const p=AQ.perks[k],own=S.perks[k];
+    return `<div class="perk"><div><b>${p.n}</b><p>${p.d}</p></div><button type="button" class="btn ghost sm" data-buy="${k}"${own||S.budget<p.cost?' disabled':''}>${own?'보유':fmt(p.cost)+'만원'}</button></div>`;
+  }).join('');
+}
+function statSheet(){
+  return `<p class="eyebrow">인사 카드</p><h2>${esc(S.name)} · Lv.${S.lvl}</h2><p class="mute">${AQ.classes[S.cls].name}${S.sp>0?' · 올릴 수 있는 포인트 '+S.sp:''}</p>`+Object.keys(AQ.statInfo).map(k=>{
+    const v=S.stats[k],b=k==='hand'&&S.perks.epip?1:0;
+    return `<div class="perk"><div><b>${AQ.statInfo[k][0]} <span class="pips">${'●'.repeat(v)}${b?'<i>●</i>':''}${'○'.repeat(Math.max(0,5-v-b))}</span></b><p>${AQ.statInfo[k][1]}</p></div><button type="button" class="btn ghost sm" data-stat="${k}"${S.sp>0&&v<5?'':' disabled'}>올리기</button></div>`;
+  }).join('');
+}
+
+/* ── 단계 진행 ── */
+function evStage(e){return {id:'ev:'+e.id,event:true,ch:0,title:e.title,sub:'돌발 사건',steps:[{t:'say',who:e.who||'sys',lines:e.text},{t:'choice',q:e.q||'어떻게 할까?',opts:e.opts,why:e.why,cx:e.cx,hint:e.hint}]};}
+function startStage(id){
+  const st=AQ.byId[id];save();
+  cur={st,i:-1,L:{score:0,max:0,xp:0,hints:0,cx:[],weak:[]},ctl:null};
+  show('scr-stage');$('#feed').innerHTML='';
+  $('#stageHead').innerHTML=`<p class="eyebrow">${st.event?'돌발 사건':st.boss?'결재':CH[st.ch].name}</p><h2>${st.title}</h2>${st.goal?`<p class="goal">${st.goal}</p>`:''}${st.boss?'<div class="gz" id="gz"></div>':''}`;
+  if(st.boss){cur.L.sus=100;cur.L.me=Math.round(40+S.trust*0.6);gz();}
+  if(st.days)G.spend(0,st.days);
+  cur.steps=typeof st.steps==='function'?st.steps(S,cur.L,G):st.steps;
+  if(st.boss)cur.L.w=100/Math.max(1,cur.steps.filter(x=>x.t==='obj').length);
+  hud();advance();
+}
+function advance(){
+  const steps=cur.steps;
+  do{cur.i++;}while(cur.i<steps.length&&steps[cur.i].if&&!steps[cur.i].if(S,cur.L));
+  if(cur.i>=steps.length)return finish();
+  const st=steps[cur.i];
+  ({say:rSay,choice:rChoice,quiz:rQuiz,exp:rExp,multi:rMulti,assign:rAssign,fn:rFn,obj:rObj,verdict:rVerdict})[st.t](st);
+}
+function outcome(g,out,why,dl,html,lab){
+  lab=lab||['좋은 판단','무난한 선택','위험한 선택'];
+  const v=g==null?['free','']:g===2?['good',lab[0]]:g===1?['mid',lab[1]]:['bad',lab[2]];
+  return el('div','blk out '+v[0],(v[1]?`<span class="verdict">${v[1]}</span>`:'')+(out?`<p>${tx(out)}</p>`:'')+(html||'')+(why?`<p class="why"><b>왜 그럴까</b>${tx(why)}</p>`:'')+(dl||''));
+}
+function rSay(st){
+  const lines=st.lines.map(l=>val(l)).filter(Boolean),body=lines.map(l=>`<p>${tx(l)}</p>`).join('');
+  if(lines.length)push(!st.who||st.who==='sys'?el('div','blk narr',body):el('div','blk say'+(st.who==='me'?' me':''),head(st.who)+`<div class="bub">${body}</div>`));
+  cur.ctl=null;
+  if(lines.length)setBar({label:'다음',fn:advance});else advance();
+}
+function rFn(st){st.run(S,cur.L,G);hud();if(cur.st.boss)gz();advance();}
+function optHtml(o){
+  const rows=o.rows?`<table class="spec">${o.rows.map(r=>{const w=r[2],on=w&&G.stat('design')>=(w.lv||2);return `<tr${on?' class="warn"':''}><th>${r[0]}</th><td>${r[1]}${on?`<em>${w.w}</em>`:''}</td></tr>`;}).join('')}</table>`:'';
+  return `<div class="opt" role="button" tabindex="0"><span class="ol">${tx(o.l)}</span>${o.d?`<span class="od">${tx(val(o.d))}</span>`:''}${rows}</div>`;
+}
+const gOf=o=>typeof o.g==='function'?o.g(S,cur.L):(o.g==null?1:o.g);
+function rChoice(st){
+  const L=cur.L,opts=val(st.opts).filter(o=>!o.if||o.if(S,L)),b=el('div','blk ask');
+  b.innerHTML=(st.who?head(st.who):'')+`<p class="q">${tx(val(st.q))}</p>${st.pre?val(st.pre):''}<div class="opts">${opts.map(optHtml).join('')}</div>`;
+  push(b);let sel=-1,hinted=false;const lab=st.go||'이걸로 결정';
+  const bar=()=>setBar({label:lab,fn:confirm,off:sel<0,sec:st.hint&&!hinted?{label:'힌트 (경험치 ½)',fn:hint}:null});
+  const hint=()=>{hinted=true;L.hints++;push(el('div','blk say hint',head('seo')+`<div class="bub"><p>${tx(val(st.hint))}</p></div>`));bar();};
+  const pick=i=>{if(b.classList.contains('lock'))return;sel=i;b.querySelectorAll('.opt').forEach((e,j)=>e.classList.toggle('on',j===i));bar();};
+  b.querySelectorAll('.opt').forEach((e,i)=>{e.onclick=()=>pick(i);});
+  function confirm(){
+    if(sel<0)return;const o=opts[sel],g=gOf(o),before=snap();b.classList.add('lock');
+    if(st.key)L[st.key]=o.v!=null?o.v:sel;
+    let extra=null;if(o.fx)extra=o.fx(S,L,G);
+    if(!st.free){L.score+=g;L.max+=2;}
+    L.xp+=Math.round((st.free?8:g===2?15:g===1?8:3)*(hinted?0.5:1));
+    if(o.cx)G.codex.apply(null,o.cx);if(st.cx)G.codex.apply(null,st.cx);
+    push(outcome(st.free?null:g,val(o.out),val(st.why),delta(before),extra&&extra.html?extra.html:''));
+    setBar({label:'다음',fn:advance});
+  }
+  bar();
+  cur.ctl={auto(mode){const gs=opts.map(gOf);let i=mode==='best'?gs.indexOf(Math.max.apply(null,gs)):mode==='worst'?gs.indexOf(Math.min.apply(null,gs)):Math.floor(Math.random()*opts.length);pick(i);confirm();}};
+}
+function rQuiz(st){
+  const L=cur.L,opts=val(st.opts),b=el('div','blk ask quiz'),lv=G.stat('read');
+  const wrong=opts.map((o,i)=>o.ok?-1:i).filter(i=>i>=0),kill=Math.min(opts.length>2?(lv>=5?2:lv>=3?1:0):0,wrong.length-1),dead=new Set(kill>0?wrong.slice(wrong.length-kill):[]);
+  b.innerHTML=`<span class="tag">판독</span><p class="q">${tx(val(st.q))}</p>${st.plot?val(st.plot):''}<div class="opts">${opts.map((o,i)=>`<div class="opt${dead.has(i)?' dead':''}" role="button" tabindex="0"><span class="ol">${tx(o.l)}</span></div>`).join('')}</div>${dead.size?`<p class="perk-note">해석력으로 오답 ${dead.size}개를 지웠다.</p>`:''}`;
+  push(b);let sel=-1;
+  const pick=i=>{if(b.classList.contains('lock')||dead.has(i))return;sel=i;b.querySelectorAll('.opt').forEach((e,j)=>e.classList.toggle('on',j===i));setBar({label:'답 확정',fn:confirm});};
+  b.querySelectorAll('.opt').forEach((e,i)=>{e.onclick=()=>pick(i);});
+  function confirm(){
+    if(sel<0)return;const ok=!!opts[sel].ok;b.classList.add('lock');
+    b.querySelectorAll('.opt').forEach((e,j)=>{if(opts[j].ok)e.classList.add('right');else if(j===sel)e.classList.add('wrong');});
+    L.score+=ok?2:0;L.max+=2;L.xp+=ok?20:5;if(st.cx)G.codex.apply(null,st.cx);if(st.after)st.after(ok,S,L,G);
+    push(outcome(ok?2:0,ok?'':'답은 「'+opts.find(o=>o.ok).l+'」.',val(st.why),'','',['정답','','오답']));
+    setBar({label:'다음',fn:advance});
+  }
+  setBar({label:'답 확정',fn:confirm,off:true});
+  cur.ctl={auto(mode){const okI=opts.findIndex(o=>o.ok),live=opts.map((o,i)=>i).filter(i=>!dead.has(i));let i=mode==='best'?okI:mode==='worst'?live.find(k=>!opts[k].ok):live[Math.floor(Math.random()*live.length)];if(i==null)i=okI;pick(i);confirm();}};
+}
+function rExp(st,runNo,prev,fix){
+  runNo=runNo||1;const L=cur.L,ctl=(st.ctl||[]).filter(c=>!c.if||c.if(S,L)),p={},b=el('div','blk exp');
+  ctl.forEach(c=>{p[c.id]=prev&&prev[c.id]!=null?prev[c.id]:(c.d===undefined?null:val(c.d));});
+  b.innerHTML=`<span class="tag">실험${runNo>1?' · '+runNo+'차':''}</span><h3>${val(st.title)}</h3>${runNo===1&&st.desc?`<p>${tx(val(st.desc))}</p>`:''}${ctl.map((c,ci)=>`<div class="ctl"><span>${c.l}</span><div class="seg${c.col?' col':''}" data-c="${ci}">${val(c.o).map((o,oi)=>`<button type="button" data-o="${oi}" class="${p[c.id]===o[0]?'on':''}">${o[1]}</button>`).join('')}</div></div>`).join('')}<p class="cost"></p><div class="res"></div>`;
+  push(b);
+  const ready=()=>ctl.every(c=>p[c.id]!=null);
+  const costOf=()=>ready()&&st.cost?st.cost(p,S,L):[0,0];
+  const upd=()=>{const c=costOf();b.querySelector('.cost').textContent=ready()?(c[0]||c[1]?`이 조건의 비용: ${fmt(c[0])}만원 · ${c[1]}일`:'비용 없음'):'조건을 모두 골라야 실행할 수 있다.';setBar({label:st.runLabel||'실험 실행',fn:run,off:!ready()});};
+  b.querySelectorAll('.seg button').forEach(btn=>{btn.onclick=()=>{if(b.classList.contains('lock'))return;const c=ctl[+btn.parentNode.dataset.c];p[c.id]=val(c.o)[+btn.dataset.o][0];btn.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===btn));upd();};});
+  function run(){
+    if(!ready())return;const before=snap(),c=costOf();G.spend(c[0],c[1]);b.classList.add('lock');
+    const res=st.run(p,S,L,G)||{},rs=b.querySelector('.res');if(runNo===1)L.xp+=10;L.runs=(L.runs||0)+1;
+    rs.innerHTML=(res.html||'')+delta(before);
+    if(res.msg)push(el('div','blk say',head(res.who||'seo')+`<div class="bub"><p>${tx(res.msg)}</p></div>`),true);
+    try{rs.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}
+    const again=()=>rExp(st,runNo+1,p,!!res.invalid);
+    if(res.invalid){setBar({label:'다시 실험',fn:again});cur.ctl={auto(){again();}};return;}
+    const more=!st.once&&runNo<(st.max||3);
+    const accept=()=>{
+      const b2=snap(),d=st.done?st.done(res,p,S,L,G):null;if(st.key)L[st.key]={p,res};
+      if(d&&d.g!=null){L.score+=d.g;L.max+=2;}if(st.cx)G.codex.apply(null,st.cx);
+      if(d&&(d.out||d.why||d.html)){push(outcome(d.g,d.out,d.why,delta(b2),d.html));setBar({label:'다음',fn:advance});}else advance();
+    };
+    setBar({label:st.accept||'이 결과로 진행',fn:accept,sec:more?{label:'조건 바꿔 재실험',fn:again}:null});
+    cur.ctl={auto(mode){if(mode==='rand'&&more&&Math.random()<0.25)again();else accept();}};
+  }
+  upd();
+  cur.ctl={auto(mode){
+    const src=(fix||mode==='best')?(st.best||{}):mode==='worst'?(st.worst||{}):null;
+    ctl.forEach(c=>{const os=val(c.o);if(src&&src[c.id]!=null)p[c.id]=src[c.id];else if(!src)p[c.id]=os[Math.floor(Math.random()*os.length)][0];else if(p[c.id]==null)p[c.id]=os[0][0];});
+    run();
+  }};
+}
+function rMulti(st){
+  const L=cur.L,items=val(st.items),b=el('div','blk ask multi'),sel=new Set(),min=st.min||1;
+  b.innerHTML=`<p class="q">${tx(val(st.q))}</p><div class="opts">${items.map(it=>`<div class="opt chk" role="button" tabindex="0"><span class="ol">${tx(it.l)}${it.cost?`<em>${it.cost}만원</em>`:''}</span>${it.d?`<span class="od">${tx(it.d)}</span>`:''}</div>`).join('')}</div><p class="cost"></p>`;
+  push(b);
+  const total=()=>[...sel].reduce((s,i)=>s+(items[i].cost||0),0);
+  const upd=()=>{const n=sel.size;b.querySelector('.cost').textContent=`${n}개 선택 (최대 ${st.max}) · ${fmt(total())}만원`;setBar({label:st.go||'이 구성으로 시험',fn:confirm,off:n<min||n>st.max});};
+  const toggle=i=>{if(i<0||b.classList.contains('lock'))return;if(sel.has(i))sel.delete(i);else{if(sel.size>=st.max)return;sel.add(i);}b.querySelectorAll('.opt').forEach((e,j)=>e.classList.toggle('on',sel.has(j)));upd();};
+  b.querySelectorAll('.opt').forEach((e,i)=>{e.onclick=()=>toggle(i);});
+  function confirm(){
+    if(sel.size<min)return;const before=snap();b.classList.add('lock');G.spend(total(),0);
+    const ids=[...sel].sort((x,y)=>x-y).map(i=>items[i].id),d=st.done(ids,S,L,G)||{};if(st.key)L[st.key]=ids;
+    if(d.g!=null){L.score+=d.g;L.max+=2;}L.xp+=10;if(st.cx)G.codex.apply(null,st.cx);
+    push(outcome(d.g,d.out,d.why,delta(before),d.html));setBar({label:'다음',fn:advance});
+  }
+  upd();
+  cur.ctl={auto(mode){
+    let ids;if(mode==='best'&&st.best)ids=st.best;else if(mode==='worst')ids=st.worst||items.slice(-min).map(x=>x.id);else ids=R.shuffle(items.map(x=>x.id)).slice(0,min+Math.floor(Math.random()*(st.max-min+1)));
+    ids.forEach(id=>toggle(items.findIndex(x=>x.id===id)));confirm();
+  }};
+}
+function rAssign(st){
+  const L=cur.L,rows=val(st.rows),opts=val(st.opts),b=el('div','blk ask assign'),map={};
+  b.innerHTML=`<p class="q">${tx(val(st.q))}</p>${st.pre?val(st.pre):''}${rows.map((r,ri)=>`<div class="arow"><div class="al"><b>${r.l}</b>${r.d?`<i>${r.d}</i>`:''}</div><div class="seg" data-r="${ri}">${opts.map((o,oi)=>`<button type="button" data-o="${oi}">${o[1]}</button>`).join('')}</div></div>`).join('')}<p class="cost"></p>`;
+  push(b);
+  const dup=()=>{if(!st.uniq)return false;const vs=Object.keys(map).map(k=>map[k]);return new Set(vs).size<vs.length;};
+  const full=()=>rows.every(r=>map[r.id]!=null);
+  const upd=()=>{b.querySelector('.cost').textContent=dup()?'같은 것을 두 번 골랐다. 하나씩만 쓸 수 있다.':'';setBar({label:st.go||'이렇게 정한다',fn:confirm,off:!full()||dup()});};
+  const set=(ri,oi)=>{if(oi<0||b.classList.contains('lock'))return;map[rows[ri].id]=opts[oi][0];b.querySelectorAll('.seg')[ri].querySelectorAll('button').forEach((x,j)=>x.classList.toggle('on',j===oi));upd();};
+  b.querySelectorAll('.seg button').forEach(btn=>{btn.onclick=()=>set(+btn.parentNode.dataset.r,+btn.dataset.o);});
+  function confirm(){
+    if(!full()||dup())return;const before=snap();b.classList.add('lock');
+    const d=st.done(Object.assign({},map),S,L,G)||{};if(st.key)L[st.key]=Object.assign({},map);
+    if(d.g!=null){L.score+=d.g;L.max+=2;}L.xp+=d.g===2?15:d.g===1?8:3;if(st.cx)G.codex.apply(null,st.cx);
+    push(outcome(d.g,d.out,d.why,delta(before),d.html));setBar({label:'다음',fn:advance});
+  }
+  upd();
+  cur.ctl={auto(mode){
+    let m;if(mode==='best'&&st.best)m=st.best;else if(mode==='worst'&&st.worst)m=st.worst;
+    else{const vs=st.uniq?R.shuffle(opts.map(o=>o[0])):rows.map(()=>R.pick(opts)[0]);m={};rows.forEach((r,i)=>{m[r.id]=vs[i%vs.length];});}
+    rows.forEach((r,ri)=>set(ri,opts.findIndex(o=>o[0]===m[r.id])));confirm();
+  }};
+}
+
+/* ── 결재(보스) ── */
+function gz(){
+  const L=cur.L,e=$('#gz');if(!e)return;const s=Math.round(clamp(L.sus,0,100)),m=Math.round(clamp(L.me,0,100));
+  e.innerHTML=`<div><span>상대의 의심</span><div class="gbar sus"><i style="width:${s}%"></i></div><b>${s}</b></div><div><span>내 멘탈</span><div class="gbar me"><i style="width:${m}%"></i></div><b>${m}</b></div>`;
+}
+function rObj(st){
+  const L=cur.L,e=st.ev(S),b=el('div','blk ask obj');
+  b.innerHTML=head(cur.st.boss)+`<p class="q">${tx(val(st.q))}</p>${e.reveal?`<p class="reveal">${tx(e.reveal)}</p>`:''}<div class="ev"><b>내 자료</b>${tx(e.text)}</div><div class="opts">${st.opts.map(o=>`<div class="opt" role="button" tabindex="0"><span class="ol">${tx(o.l)}</span></div>`).join('')}</div>`;
+  push(b);let sel=-1;
+  const pick=i=>{if(b.classList.contains('lock'))return;sel=i;b.querySelectorAll('.opt').forEach((x,j)=>x.classList.toggle('on',j===i));setBar({label:'이렇게 답한다',fn:confirm});};
+  b.querySelectorAll('.opt').forEach((x,i)=>{x.onclick=()=>pick(i);});
+  function confirm(){
+    if(sel<0)return;b.classList.add('lock');const k=st.opts[sel].k,w=L.w||11;let g,ds,dm,msg;
+    if(k==='cite'){if(e.lvl===2){g=2;ds=-1.2*w;dm=0;msg=st.win;}else if(e.lvl===1){g=1;ds=-0.3*w;dm=-8;msg=st.part;}else{g=0;ds=0.5*w;dm=-16;msg=st.lose;}}
+    else if(k==='admit'){
+      if(e.lvl===2){g=1;ds=-0.6*w;dm=0;msg='충분한 자료를 가지고도 스스로 깎아내렸다. 상대가 자료를 넘겨 보다가 말한다. "이 정도면 됐는데, 왜 부족하다고 하지?"';}
+      else if(e.lvl===1){g=2;ds=-0.75*w;dm=-2;msg='부족한 지점을 먼저 짚고 보완 계획을 냈다. 상대가 계획서에 날짜를 적는다.';}
+      else{g=1;ds=0;dm=-6;msg='근거가 없다는 것을 숨기지 않았다. 의심은 줄지 않았고, 보완 항목으로 적혔다.';}
+    }else{g=0;ds=0.9*w;dm=-18;G.trust(-5);msg=st.blf||'말이 길어질수록 상대의 표정이 굳는다. "자료로 답하세요."';}
+    L.sus=clamp(L.sus+ds,0,120);L.me=clamp(L.me+dm,0,100);if(g<2)L.weak.push(st.name);
+    L.score+=g;L.max+=2;L.xp+=g===2?18:g===1?10:4;if(st.cx)G.codex.apply(null,st.cx);gz();
+    push(outcome(g,msg,st.lesson,'','',['방어 성공','절반의 방어','방어 실패']));
+    setBar({label:'다음',fn:()=>{if(L.me<=0)cur.i=cur.steps.length-2;advance();}});
+  }
+  setBar({label:'이렇게 답한다',fn:confirm,off:true});
+  cur.ctl={auto(mode){const k=mode==='best'?(e.lvl===2?'cite':'admit'):mode==='worst'?'bluff':R.pick(['cite','admit','bluff']);pick(st.opts.findIndex(o=>o.k===k));confirm();}};
+}
+function rVerdict(st){
+  const L=cur.L,ch=cur.st.ch,v=L.me<=0?'반려':L.sus<=15?'승인':L.sus<=50?'조건부 승인':'반려';
+  L.verdict=v;S.flags['v'+ch]=v;S.flags['weak'+ch]=[...new Set(L.weak)];
+  const cls=v==='승인'?'ok':v==='반려'?'rej':'cond';
+  push(el('div','blk verdict-blk',`<div class="stamp ${cls}">${v}</div><p>${tx(L.me<=0?st.text.ko:st.text[v])}</p>${L.weak.length?`<h4>보완 항목</h4><ul>${S.flags['weak'+ch].map(w=>`<li>${w}</li>`).join('')}</ul>`:''}`));
+  cur.ctl=null;setBar({label:'결재 종료',fn:advance});
+}
+
+/* ── 단계 종료와 장 전환 ── */
+function finish(){
+  const st=cur.st,L=cur.L,pct=L.max?L.score/L.max:1,grade=pct>=0.9?'S':pct>=0.75?'A':pct>=0.55?'B':'C';
+  const gain=Math.round(L.xp+(st.event?0:{S:40,A:30,B:20,C:10}[grade])),ups=addXp(gain);
+  if(st.event){S.evDone[st.id]=1;S.evq=S.evq.filter(id=>'ev:'+id!==st.id);}else S.done[st.id]={pct:Math.round(pct*100),grade,hints:L.hints};
+  const cxl=L.cx.map(id=>`<li>${AQ.codex[id].t}</li>`).join('');
+  setBar({label:'다음',off:true});hud();
+  openSheet(`<p class="eyebrow">${st.event?'돌발 사건 종료':'단계 완료'}</p><h2>${st.title}</h2>${st.event?'':`<div class="seal big g${grade}">${grade}</div><p class="pct">판단 점수 ${Math.round(pct*100)}점</p>`}<p class="gain">경험치 +${gain}${ups?` · <b>레벨 업, Lv.${S.lvl}</b>`:''}</p>${cxl?`<h3>연구노트에 새로 적은 것</h3><ul class="cxl">${cxl}</ul>`:''}`,{close:'계속',onClose:()=>afterStage(st)});
+}
+function afterStage(st){
+  if(st.boss)return chapterEnd(st.ch);
+  if(!st.event&&S.evq.length)return startStage('ev:'+S.evq[0]);
+  showMap();
+}
+function setupChapter(n){
+  const v=S.flags.v1;S.ch=n;S.budget+=CH[n].budget;S.day=0;S.deadline=CH[n].deadline-(v==='조건부 승인'?5:v==='반려'?10:0);
+  if(v==='반려')S.trust=clamp(S.trust-8,0,100);
+  const d=S.assay.d;S.flags.legacy=Object.keys(d).some(k=>d[k]>0)?1:0;
+  queueEvents(n);
+}
+function chapterEnd(ch){
+  const list=AQ.stages.filter(s=>s.ch===ch),avg=Math.round(list.reduce((a,s)=>a+(S.done[s.id]?S.done[s.id].pct:0),0)/list.length),v=S.flags['v'+ch];
+  S.flags['avg'+ch]=avg;S.flags['day'+ch]=S.day;S.flags['dl'+ch]=S.deadline;
+  if(ch===2)return ending();
+  const cls=v==='승인'?'ok':v==='반려'?'rej':'cond';
+  const tail=v==='승인'?'녹시박터 키트는 시제품 생산으로 넘어갔다.':v==='반려'?'보완 실험을 하면서 다음 과제를 병행한다. 2장의 기한이 10일 줄어든다.':'보완 항목을 처리하면서 다음 과제를 병행한다. 2장의 기한이 5일 줄어든다.';
+  openSheet(`<p class="eyebrow">1장 종료</p><h2>녹시박터 검출 키트</h2><div class="stamp ${cls}">${v}</div><table class="spec wide"><tr><th>평균 판단 점수</th><td>${avg}점</td></tr><tr><th>소요</th><td>${S.day}일 / 기한 ${S.deadline}일</td></tr><tr><th>남은 예산</th><td>${fmt(S.budget)}만원</td></tr></table><p>${tail}</p><p class="mute">남은 예산은 2장으로 넘어간다. 1장 어세이의 약점도 그대로 따라간다.</p>`,{close:'2장으로',onClose:()=>{setupChapter(2);showMap();}});
+}
+function ending(){
+  S.ended=true;save();show('scr-end');
+  const f=S.flags,vs={'승인':8,'조건부 승인':0,'반려':-10},total=(f.avg1+f.avg2)/2+((vs[f.v1]||0)+(vs[f.v2]||0))/2-S.loans*3;
+  const rank=total>=86?['S','수석 연구원감이다.']:total>=74?['A','과제를 믿고 맡길 수 있다.']:total>=58?['B','한 사이클 더 돌면 된다.']:['C','다시 처음부터. 이번에는 NTC부터.'];
+  const st=k=>`<span class="stamp sm ${f[k]==='승인'?'ok':f[k]==='반려'?'rej':'cond'}">${f[k]}</span>`;
+  const weak=AQ.stages.filter(s=>S.done[s.id]&&(S.done[s.id].grade==='B'||S.done[s.id].grade==='C')).map(s=>`<li>${s.ch}장 · ${s.title} <i>${S.done[s.id].pct}점</i></li>`).join('');
+  const left=Object.keys(S.assay.d).filter(k=>S.assay.d[k]).concat(Object.keys(S.multi.d).filter(k=>S.multi.d[k])).map(k=>`<li><b>${AQ.debuffs[k].n}</b>${AQ.debuffs[k].d}</li>`).join('');
+  const got=Object.keys(S.codex).length,all=Object.keys(AQ.codex).length;
+  const check=['NTC 없는 런은 버리는 런이다.','타깃의 특이도는 조건이 아니라 서열로 얻는다.','프로브 방식에서도 다이머는 감도를 깎는다.','효율은 표준곡선의 기울기로, 5포인트 3반복 이상으로 말한다.','LoD는 한 번의 양성이 아니라 20반복 이상의 양성률이다.','배타성 패널에는 가장 틀리기 쉬운 근연종을 고농도로 넣는다.','찾지 못한 문제는 심사에서 남이 찾는다.','멀티플렉스의 성능은 멀티플렉스 조성에서 다시 잰다.','표적 음성에 내부대조까지 음성이면 음성이 아니라 무효다.','뺀 데이터는 뺀 이유와 함께 남긴다.'];
+  const stp=k=>`<span class="stamp sm ${f[k]==='승인'?'ok':f[k]==='반려'?'rej':'cond'}" style="margin:0">${f[k]==='조건부 승인'?'조건부':f[k]}</span>`;
+  $('#endBody').innerHTML=`<p class="eyebrow">개발 완료 보고서</p><h1 class="end-h">${esc(S.name)}</h1><p class="mute">${AQ.classes[S.cls].name} · Lv.${S.lvl}</p><div class="doc"><table class="appr" aria-label="결재란"><tr><th>담당</th><th>책임</th><th>QA</th><th>심사</th></tr><tr><td><span class="seal sm">${esc(S.name.slice(0,1))}</span></td><td><span class="seal sm">서</span></td><td>${stp('v1')}</td><td>${stp('v2')}</td></tr></table></div><div class="seal big g${rank[0]}">${rank[0]}</div><p class="end-rank">${rank[1]}</p>
+  <table class="spec wide"><tr><th>1장 결재</th><td>${st('v1')} 평균 ${f.avg1}점 · ${f.day1}일 / ${f.dl1}일</td></tr><tr><th>2장 결재</th><td>${st('v2')} 평균 ${f.avg2}점 · ${f.day2}일 / ${f.dl2}일</td></tr><tr><th>남은 예산</th><td>${fmt(S.budget)}만원${S.loans?' · 추가 품의 '+S.loans+'회':''}</td></tr><tr><th>신뢰</th><td>${S.trust}</td></tr><tr><th>연구노트</th><td>${got} / ${all} 항목</td></tr></table>
+  ${weak?`<h3>다시 보면 좋은 단계</h3><ul class="plain">${weak}</ul>`:''}${left?`<h3>끝까지 남은 약점</h3><ul class="deb">${left}</ul>`:'<h3>끝까지 남은 약점</h3><p class="mute">없다. 깨끗한 키트다.</p>'}
+  <h3>실전 체크리스트</h3><ol class="check">${check.map(c=>`<li>${c}</li>`).join('')}</ol>
+  <p class="mute">이 게임의 병원체, 서열, 수치는 가상이고 모델은 단순화한 것이다. 실제 개발에서는 해당 가이드라인과 사내 절차를 따른다.</p>`;
+}
+
+/* ── 자동 플레이 (검증용) ── */
+AQ.bot=function(mode,cls,stop){
+  let n=0;
+  while(n++<6000){
+    if(stop&&stop(S,cur))break;
+    if(!$('#sheet').hidden){const s=$('#sheetCard [data-stat]:not([disabled])');if(s&&S&&S.sp>0){s.click();continue;}const c=$('#sheetCard [data-close]');if(c){c.click();continue;}break;}
+    if(!$('#scr-title').hidden){$('#btnNew').click();continue;}
+    if(!$('#scr-new').hidden){if(cls){const c=$(`#clsList [data-cls="${cls}"]`);if(c)c.click();}$('#btnGo').click();continue;}
+    if(!$('#scr-end').hidden)break;
+    if(!$('#scr-map').hidden){const o=$('#mapBody .node.open');if(!o)break;o.click();continue;}
+    if(!$('#scr-stage').hidden){
+      if(cur&&cur.ctl&&cur.ctl.auto){const a=cur.ctl.auto;cur.ctl=null;a(mode==='mix'?(Math.random()<0.72?'best':'rand'):mode);continue;}
+      if(barFn&&!$('#barMain').disabled){const f=barFn;f();continue;}
+      break;
+    }
+    break;
+  }
+  return {steps:n,ended:!$('#scr-end').hidden,state:S,at:cur?cur.st.id+'#'+cur.i:null};
+};
+AQ.state=()=>S;
+
+/* ── 시작 ── */
+function boot(data){
+  if(data&&data.save)mem=data.save;
+  AQ.byId={};AQ.stages.forEach(s=>{AQ.byId[s.id]=s;});AQ.events.forEach(e=>{AQ.byId['ev:'+e.id]=evStage(e);});
+  $('#cntStage').textContent=AQ.stages.length;$('#cntEvent').textContent=AQ.events.length;$('#cntCodex').textContent=Object.keys(AQ.codex).length;
+  $('#clsList').innerHTML=Object.keys(AQ.classes).map((k,i)=>`<div class="opt${i===0?' on':''}" role="button" tabindex="0" data-cls="${k}"><span class="ol">${AQ.classes[k].name}<em>${AQ.statInfo[AQ.classes[k].stat][0]} +1</em></span><span class="od">${AQ.classes[k].desc}</span></div>`).join('');
+  let cls=Object.keys(AQ.classes)[0];
+  $('#clsList').addEventListener('click',e=>{const o=e.target.closest('[data-cls]');if(!o)return;cls=o.dataset.cls;$('#clsList').querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===o));});
+  const old=load();$('#btnCont').hidden=!old;
+  $('#btnNew').onclick=()=>show('scr-new');
+  $('#btnCont').onclick=()=>{S=load();if(!S)return;if(S.ended)ending();else showMap();};
+  $('#btnGo').onclick=()=>{S=newState($('#inName').value.trim().slice(0,12),cls);queueEvents(1);showMap();};
+  $('#btnBack').onclick=()=>show('scr-title');
+  $('#mapBody').addEventListener('click',e=>{if(e.target.closest('[data-home]')){save();$('#btnCont').hidden=false;show('scr-title');return;}const n=e.target.closest('.node.open');if(n)startStage(n.dataset.id);});
+  $('#tSheet').onclick=()=>openSheet(assaySheet());
+  $('#tCodex').onclick=()=>openSheet(codexSheet());
+  $('#tShop').onclick=()=>openSheet(shopSheet());
+  $('#tStat').onclick=()=>openSheet(statSheet());
+  let tap=0;const fresh=()=>{const n=Date.now();if(n-tap<250)return false;tap=n;return true;};
+  $('#barMain').onclick=()=>{if(barFn&&fresh()){const f=barFn;f();}};
+  $('#barSec').onclick=()=>{if(secFn&&fresh()){const f=secFn;f();}};
+  $('#sheet').addEventListener('click',e=>{
+    const t=e.target.closest('[data-close],[data-buy],[data-stat]');if(!t||t.disabled)return;const keep=sheetClose;
+    if(t.dataset.buy){const k=t.dataset.buy,pk=AQ.perks[k];if(!S.perks[k]&&S.budget>=pk.cost){S.budget-=pk.cost;S.perks[k]=1;hud();save();openSheet(shopSheet(),{onClose:keep});}return;}
+    if(t.dataset.stat){const k=t.dataset.stat;if(S.sp>0&&S.stats[k]<5){S.stats[k]++;S.sp--;save();openSheet(statSheet(),{onClose:keep});if(!$('#scr-map').hidden){$('#tStat').textContent=S.sp>0?`능력치 +${S.sp}`:'능력치';$('#tStat').classList.toggle('hot',S.sp>0);}}return;}
+    closeSheet();
+  });
+  $('#btnEndCodex').onclick=()=>openSheet(codexSheet());
+  $('#btnRestart').onclick=()=>{wipe();S=null;$('#btnCont').hidden=true;show('scr-title');};
+  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('opt')){e.preventDefault();e.target.click();}});
+  try{if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>({save:mem}));}catch(e){}
+  show('scr-title');
+}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(boot);else boot(window.claude&&window.claude.hot&&window.claude.hot.data||{});
+})();
