@@ -6,68 +6,62 @@ AQ.stages=AQ.stages||[];
 const add=s=>AQ.stages.push(s);
 const say=(who,...lines)=>({t:'say',who,lines});
 const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2);
-const TN={'16S':'16S rRNA 유전자',nlxA:'nlxA 독소 유전자',plasmid:'플라스미드 repA',gyrB:'gyrB'};
 
 /* 문제 올리고를 좋은 후보로 교체한다 */
 function redesign(S,what){
   const A=S.assay,d=A.d;
-  if(what!=='probe'){d.dimer=0;d.grun=0;d.tmgap=0;d.long=0;A.F='F-1';A.R='R-2';A.ext=0;['dimer','grun','tmgap','long'].forEach(k=>{delete A.known[k];});}
-  if(what!=='primer'){d.lowsig=0;A.P='P-2';A.pboost=0;delete A.known.lowsig;}
+  if(what!=='probe'){d.dimer=0;d.grun=0;d.tmgap=0;d.long=0;A.F='새 F';A.R='새 R';A.ext=0;if(A.snp){A.snp=0;d.incl=A.inc0;if(!d.incl)delete A.known.incl;}['dimer','grun','tmgap','long'].forEach(k=>{delete A.known[k];});}
+  if(what!=='primer'){d.lowsig=0;A.P='새 P';A.pboost=0;delete A.known.lowsig;}
 }
 AQ.redesign=redesign;
+const D=S=>AQ.D(S);
+const gene=S=>S.sc.genes.find(g=>g.id===S.assay.target)||{kind:'',n:'미정',cpg:1};
+const win=S=>S.sc.wins.find(w=>w.k===S.assay.region)||{role:''};
+AQ.gene=gene;AQ.win=win;
 
-/* ── 1-1 타깃 고르기 ── */
-const mut=(ref,ch)=>{const a=ref.split('');Object.keys(ch).forEach(k=>{a[+k]=a[+k]===ch[k]?(ch[k]==='A'?'C':'A'):ch[k];});return a.join('');};
-const WIN={
-  A:{ref:'ATGGCTAAAGGTCGTGAAGTTCTGGCAGAA',t:[{},{},{},{},{}],n:[{11:'A'},{}]},
-  B:{ref:'CCGTTAGCATTGACCGATACGGTTCAGCTA',t:[{},{},{14:'T',29:'G'},{},{28:'C'}],n:[{2:'A',5:'T',9:'C',13:'G',17:'A',21:'A',24:'T',28:'G'},{1:'T',6:'A',10:'G',15:'C',19:'T',22:'C',26:'A',29:'C'}]},
-  C:{ref:'GATCCGTACTGGCAAGTTCCATGACGTTGC',t:[{},{},{},{},{}],n:[{3:'T',10:'A',16:'C',22:'A',28:'A',29:'T'},{5:'A',12:'T',18:'G',23:'T',28:'C',29:'A'}]}
-};
-function alignHtml(){
-  const lab=['표준주','국내주 1','국내주 2','해외주 1','해외주 2'],nb=['N. mitis','N. aquaticus'];
-  return ['A','B','C'].map(k=>{const w=WIN[k];return P.align({title:'구간 '+k,note:k==='C'?'각 구간의 왼쪽이 5′, 오른쪽 끝이 3′ 끝이다.':'',rows:w.t.map((ch,i)=>({label:lab[i],seq:mut(w.ref,ch),g:'tg'})).concat(w.n.map((ch,i)=>({label:nb[i],seq:mut(w.ref,ch),g:'nb'})))});}).join('');
+/* ── 1-1 타깃 고르기. 후보 유전자와 정렬 구간은 시나리오가 만든다 ── */
+function alignHtml(S){
+  const lab=['표준주','국내주 1','국내주 2','해외주 1','해외주 2'],ws=S.sc.wins;
+  return ws.map((w,i)=>P.align({title:'구간 '+w.k,note:i===ws.length-1?'각 구간의 왼쪽이 5′, 오른쪽 끝이 프라이머의 3′ 끝이다.':'',rows:w.t.map((s,j)=>({label:lab[j],seq:s,g:'tg'})).concat(w.n.map((s,j)=>({label:S.sc.nb[j],seq:s,g:'nb'})))})).join('');
 }
-add({id:'1-1',ch:1,title:'타깃 고르기',sub:'무엇을 증폭할 것인가',days:3,goal:'녹시박터만 가진, 모든 녹시박터가 가진 서열을 찾는다.',steps:[
-  say('sys','입사 2주차. 위쪽 칸은 예산, 일정, 신뢰다. 실험을 할 때마다 예산과 날짜가 든다. 지도 아래 구매 칸에서 장비를 들일 수 있고, 레벨이 오르면 능력치를 올릴 수 있다.'),
-  say('seo','녹시박터(*Noxibacter ludens*) 검출 키트, 네가 맡는다. 60일 뒤에 QA 설계 검증 결재가 있어.','첫 질문은 늘 같아. **무엇을 증폭할 건가.** 좋은 타깃은 표적 균주에는 전부 있고, 표적이 아닌 생물에는 없거나 달라야 해.'),
-  {t:'choice',key:'target',q:'후보 유전자 넷. 어느 것을 타깃으로 삼을까?',hint:'진단 키트가 먼저 지켜야 하는 건 특이도야. 근연종에도 있는 유전자, 일부 균주에 없는 유전자는 위험해.',opts:[
-    {l:'16S rRNA 유전자',rows:[['카피 수','게놈당 7개'],['표적 균주 보유','전부'],['근연종과 동일성','99%',{w:'거의 같다',lv:2}]],g:0,out:'카피 수가 많아 감도는 좋다. 그런데 근연종 *N. mitis*와 서열이 99% 같다. 구분할 자리가 거의 없다.',fx:S=>{S.assay.target='16S';S.assay.d.xr=2;},cx:['multicopy']},
-    {l:'nlxA 독소 유전자',rows:[['카피 수','게놈당 1개'],['표적 균주 보유','전부'],['근연종','없음 (닮은 유전자와 82%)']],g:2,out:'염색체에 한 벌. 병원성 균주는 모두 가지고 있고 근연종에는 없다. 카피가 하나라 감도는 설계로 벌어야 한다.',fx:S=>{S.assay.target='nlxA';}},
-    {l:'플라스미드 pNX의 repA',rows:[['카피 수','세포당 약 12개'],['표적 균주 보유','10주 중 8주',{w:'2주는 플라스미드가 없다',lv:2}],['근연종','없음']],g:0,out:'카피가 많아 Ct가 일찍 뜬다. 그런데 플라스미드가 없는 균주가 있다. 그 균주에 감염된 환자는 음성으로 나온다.',fx:S=>{S.assay.target='plasmid';S.assay.d.incl=2;},cx:['multicopy']},
-    {l:'gyrB (하우스키핑 유전자)',rows:[['카피 수','게놈당 1개'],['표적 균주 보유','전부'],['균주 간 변이','많음',{w:'보존 구간이 좁다',lv:3}]],g:1,out:'종 수준 구분은 된다. 다만 균주끼리도 변이가 많아 프라이머를 놓을 보존 구간이 좁다. 유전형이 다른 균주에서 늦게 뜰 수 있다.',fx:S=>{S.assay.target='gyrB';S.assay.d.incl=1;}}
-  ],why:'멀티카피 타깃은 감도를 주지만, 근연종과 닮았거나 균주마다 있고 없고가 다르면 진단에는 못 쓴다. 감도는 나중에 조건으로 끌어올릴 수 있어도 타깃의 특이도는 설계로만 얻는다.',cx:['incl','excl']},
-  say('seo','유전자를 골랐으면 그 안에서 **어느 구간**에 프라이머를 놓을지 정해. 공개된 서열을 정렬해 봤어.','위 다섯 줄이 표적 균주, 아래 두 줄이 근연종의 닮은 서열이야. 점(·)은 맨 윗줄과 같다는 뜻이고, 글자가 보이면 그 자리가 다른 거야.'),
-  {t:'choice',key:'region',q:'세 구간 중 프라이머를 놓을 곳은?',pre:()=>alignHtml(),hint:'표적 줄에는 점만, 근연종 줄에는 글자가 많이 보이는 구간을 찾아. 특히 오른쪽 끝, 3′ 쪽을 봐.',opts:[
-    {l:'구간 A',d:'표적 균주 모두 같다. 근연종과도 거의 같다.',g:0,out:'표적은 다 잡는다. 근연종도 잡는다. 이 구간은 두 종이 함께 가진 보존 영역이다.',fx:S=>{S.assay.region='A';S.assay.d.xr=Math.max(S.assay.d.xr,1);}},
-    {l:'구간 B',d:'근연종과 차이가 크다. 표적 균주 2주에 변이가 있다.',g:0,out:'근연종과는 확실히 다르다. 그런데 표적 균주 둘이 3′ 끝 자리에 변이를 가지고 있다. 그 균주에서는 연장이 시작되지 않는다.',fx:S=>{S.assay.region='B';S.assay.d.incl=Math.max(S.assay.d.incl,1);}},
-    {l:'구간 C',d:'표적 균주 모두 같다. 근연종과 6곳이 다르다.',g:2,out:S=>'표적 다섯은 한 글자도 다르지 않고, 근연종은 여섯 군데가 다르다. 그중 둘은 3′ 끝이다.'+(S.assay.target==='16S'?' 99% 같은 유전자 안에서 그나마 다른 가변 구간을 찾았다. 차이가 이 여섯 곳뿐이라 조건이 느슨해지면 근연종에도 붙는다.':''),fx:S=>{S.assay.region='C';if(S.assay.target==='16S')S.assay.d.xr=1;}}
-  ],why:'프라이머 자리는 표적 안에서는 보존되고 비표적과는 달라야 한다. 차이가 3′ 끝에 있을수록 구분이 잘 된다. 반대로 표적 균주의 변이가 3′ 끝에 걸리면 그 균주를 놓친다.',cx:['insilico','mm3']},
-  {t:'quiz',q:'프라이머의 미스매치가 5′ 쪽보다 3′ 끝에 있을 때 더 치명적인 이유는?',opts:[{l:'중합효소가 프라이머의 3′ 끝에서부터 뻗어 나가기 때문',ok:true},{l:'3′ 쪽 염기가 5′ 쪽보다 수소결합이 약하기 때문'},{l:'형광 프로브가 프라이머의 3′ 끝에 붙기 때문'}],why:'3′ 끝이 주형과 짝이 맞아야 효소가 다음 염기를 붙인다. 대립유전자 특이 PCR은 이 성질을 거꾸로 써서 한 염기 차이를 구분한다.',cx:['mm3']}
-]});
+const RG={
+  shared:{g:0,d:'표적 균주 모두 같다. 근연종과도 거의 같다.',out:()=>'표적은 다 잡는다. 근연종도 잡는다. 이 구간은 두 종이 함께 가진 보존 영역이다.',fx:A=>{A.d.xr=2;}},
+  variant:{g:0,d:'근연종과 차이가 크다. 표적 균주 2주에 변이가 있다.',out:()=>'근연종과는 확실히 다르다. 그런데 표적 균주 둘이 3′ 끝 자리에 변이를 가지고 있다. 그 균주에서는 연장이 시작되지 않는다.',fx:A=>{A.inc0=Math.max(A.inc0,1);A.d.incl=Math.max(A.d.incl,A.inc0);}},
+  good:{g:2,d:'표적 균주 모두 같다. 근연종과 6곳이 다르다.',out:k=>'표적 다섯은 한 글자도 다르지 않고, 근연종은 여섯 군데가 다르다. 그중 둘은 3′ 끝이다.'+(k==='rrna'?' 거의 같은 유전자 안에서 그나마 다른 가변 구간을 찾았다. 차이가 이 여섯 곳뿐이라 조건이 느슨해지면 근연종에도 붙는다.':''),fx:(A,k)=>{if(k==='rrna')A.d.xr=1;else if(k==='homolog')A.d.xr=0;}},
+  weak5:{g:1,d:'표적 균주 모두 같다. 근연종과는 5′ 쪽 몇 자리가 다르다.',out:()=>'표적은 모두 같고 근연종과도 다르다. 다만 다른 자리가 전부 5′ 쪽이다. 3′ 쪽 절반은 근연종과 똑같아서, 조건이 느슨하면 근연종에서도 연장이 시작된다.',fx:A=>{A.d.xr=Math.max(A.d.xr,1);}},
+  end1:{g:1,d:'표적 균주 모두 같다. 근연종과는 3′ 끝 한 자리가 다르다.',out:()=>'표적은 모두 같고, 근연종은 3′ 끝 한 자리가 다르다. 방향은 맞다. 다만 한 자리 차이는 효소가 가끔 넘어간다. 근연종이 고농도로 들어오면 늦게라도 뜬다.',fx:A=>{A.d.xr=Math.max(A.d.xr,1);}}
+};
+add({id:'1-1',ch:1,title:'타깃 고르기',sub:'무엇을 증폭할 것인가',days:3,goal:'녹시박터만 가진, 모든 녹시박터가 가진 서열을 찾는다.',steps:S=>{
+  const sc=S.sc,dz=D(S);
+  return [
+    say('seo','첫 질문은 늘 같아. **무엇을 증폭할 건가.** 좋은 타깃은 표적 균주에는 전부 있고, 표적이 아닌 생물에는 없거나 달라야 해.','설계팀이 후보 유전자를 '+sc.genes.length+'개 뽑아 놨어. 표를 읽고 골라.'),
+    {t:'choice',key:'target',fixed:true,q:'후보 유전자 '+sc.genes.length+'개. 어느 것을 타깃으로 삼을까?',hint:'진단 키트가 먼저 지켜야 하는 건 특이도야. 근연종에도 있는 유전자, 일부 균주에 없는 유전자는 위험해.',
+      opts:sc.genes.map(g=>({l:g.n,rows:g.rows,g:g.g,out:g.out,cx:g.cx,fx:S=>{const A=S.assay;A.target=g.id;A.cpg=g.cpg;A.d.xr=g.xr||0;A.inc0=g.incl||0;A.d.incl=A.inc0;}})),
+      why:'멀티카피 타깃은 감도를 주지만, 근연종과 닮았거나 균주마다 있고 없고가 다르면 진단에는 못 쓴다. 감도는 나중에 조건으로 끌어올릴 수 있어도 타깃의 특이도는 설계로만 얻는다.',cx:['incl','excl']},
+    say('seo','유전자를 골랐으면 그 안에서 **어느 구간**에 프라이머를 놓을지 정해. 공개된 서열을 정렬해 봤어.','위 다섯 줄이 표적 균주, 아래 두 줄이 근연종의 닮은 서열이야. 점(·)은 맨 윗줄과 같다는 뜻이고, 글자가 보이면 그 자리가 다른 거야.'),
+    {t:'choice',key:'region',fixed:true,q:sc.wins.length+'개 구간 가운데 프라이머를 놓을 곳은?',pre:()=>alignHtml(S),hint:'표적 줄에는 점만, 근연종 줄에는 글자가 많이 보이는 구간을 찾아. 특히 오른쪽 끝, 3′ 쪽을 봐.',
+      opts:sc.wins.map(w=>{const r=RG[w.role];return {l:'구간 '+w.k,d:dz.desc?r.d:null,g:r.g,out:S=>r.out(gene(S).kind),fx:S=>{S.assay.region=w.k;r.fx(S.assay,gene(S).kind);}};}),
+      why:'프라이머 자리는 표적 안에서는 보존되고 비표적과는 달라야 한다. 차이가 3′ 끝에 있을수록 구분이 잘 된다. 반대로 표적 균주의 변이가 3′ 끝에 걸리면 그 균주를 놓친다. 3′ 끝 한 자리의 차이는 연장을 늦출 뿐 완전히 막지는 못한다.',cx:['insilico','mm3']},
+    {t:'draw',tag:'1-1',n:[1,2,2]}
+  ];
+}});
 
-/* ── 1-2 프라이머와 프로브 ── */
-add({id:'1-2',ch:1,title:'프라이머와 프로브',sub:'올리고 세 개를 고른다',days:1,goal:'정방향·역방향 프라이머와 프로브를 고르고 주문한다.',steps:[
-  say('seo','설계 프로그램이 후보를 뽑아 줬어. 프로그램은 점수만 매기고 판단은 안 해. 숫자를 읽고 골라.','프라이머 기준은 이래. 길이 18~25 nt, Tm 58~62°C, 두 프라이머의 Tm 차이 2°C 이내, GC 40~60%. 같은 염기 4개 연속은 피해. 3′ 끝끼리 강하게 붙는 후보(ΔG가 크게 음수)도 걸러.'),
-  {t:'choice',key:'F',q:'정방향 프라이머(F)를 고른다.',hint:'하나는 3′ 끝이 G 넷으로 끝나고, 하나는 Tm이 혼자 높아.',opts:[
-    {l:'F-1',rows:[['길이','20 nt'],['Tm','60.1°C'],['GC','50%'],['3′ 끝','…TTGCA']],g:2,out:'길이, Tm, GC 모두 기준 안이다. 3′ 끝도 무난하다.',fx:S=>{S.assay.F='F-1';}},
-    {l:'F-2',rows:[['길이','19 nt'],['Tm','59.4°C'],['GC','53%'],['3′ 끝','…AGGGG',{w:'G 4연속',lv:2}]],g:0,out:'Tm과 길이는 좋다. 3′ 끝이 G 넷이다. G가 몰린 3′ 끝은 비슷한 서열 아무 데나 단단히 붙는다.',fx:S=>{S.assay.F='F-2';S.assay.d.grun=1;}},
-    {l:'F-3',rows:[['길이','24 nt'],['Tm','66.8°C',{w:'역방향 후보보다 6°C 이상 높다',lv:2}],['GC','58%'],['3′ 끝','…ACTGA']],g:0,out:'Tm이 66.8°C다. 역방향 후보들은 모두 60°C 근처다. 한 온도에서 두 프라이머가 같이 잘 붙을 수 없다.',fx:S=>{S.assay.F='F-3';S.assay.d.tmgap=1;}}
-  ],why:'두 프라이머는 같은 어닐링 온도에서 일한다. Tm이 벌어지면 한쪽만 잘 붙는다. 3′ 끝은 연장이 시작되는 자리라, 여기가 지나치게 끈끈하면 엉뚱한 곳에서도 연장이 시작된다.',cx:['primer']},
-  {t:'choice',key:'R',q:'역방향 프라이머(R)를 고른다. 앰플리콘 길이도 여기서 정해진다.',hint:'qPCR 앰플리콘은 70~150 bp가 보통이야. 그리고 3′ 끝이 회문인 후보가 하나 있어.',opts:[
-    {l:'R-1',rows:[['길이','21 nt'],['Tm','60.5°C'],['3′ 끝','…CTGCAG',{w:'회문 → 자기 다이머',lv:2}],['3′ 자기 상보 ΔG','−9.1 kcal/mol'],['앰플리콘','96 bp']],g:0,out:'3′ 끝 CTGCAG는 상보 가닥을 거꾸로 읽어도 CTGCAG다. 같은 프라이머 두 분자가 3′ 끝끼리 붙어 서로를 연장한다.',fx:S=>{S.assay.R='R-1';S.assay.d.dimer=2;}},
-    {l:'R-2',rows:[['길이','22 nt'],['Tm','59.8°C'],['3′ 끝','…CAGTA'],['3′ 자기 상보 ΔG','−2.1 kcal/mol'],['앰플리콘','118 bp']],g:2,out:'Tm이 정방향 후보들과 맞고, 3′ 끝이 조용하고, 앰플리콘이 118 bp다.',fx:S=>{S.assay.R='R-2';}},
-    {l:'R-3',rows:[['길이','20 nt'],['Tm','60.0°C'],['3′ 끝','…GTCAT'],['3′ 자기 상보 ΔG','−1.8 kcal/mol'],['앰플리콘','412 bp',{w:'qPCR에는 길다',lv:2}]],g:0,out:'프라이머 자체는 깨끗하다. 앰플리콘이 412 bp다. 짧은 연장 시간 안에 끝까지 못 가는 가닥이 사이클마다 생긴다.',fx:S=>{S.assay.R='R-3';S.assay.d.long=1;}}
-  ],why:'앰플리콘이 짧을수록 매 사이클 연장이 끝까지 간다. 프라이머의 3′ 끝끼리 붙으면 주형 없이도 산물이 생긴다. 그것이 프라이머 다이머다.',cx:['amplicon','dimer']},
-  say('seo','다음은 프로브. 5′에 FAM, 3′에 소광단이 붙어. 프라이머보다 **Tm이 8~10°C 높을 것**, 5′ 끝은 G가 아닐 것.'),
-  {t:'choice',key:'P',q:'프로브를 고른다.',hint:'5′ 첫 염기와 Tm, 둘만 봐도 답이 나와.',opts:[
-    {l:'P-1',rows:[['길이','24 nt'],['Tm','69.5°C'],['5′ 첫 염기','G',{w:'G가 FAM을 약하게 한다',lv:2}]],g:0,out:'Tm은 좋다. 5′ 첫 염기가 G다. 형광단 바로 옆의 G는 프로브가 잘린 뒤에도 형광을 일부 꺼 버린다.',fx:S=>{S.assay.P='P-1';S.assay.d.lowsig=1;}},
-    {l:'P-2',rows:[['길이','26 nt'],['Tm','68.9°C'],['5′ 첫 염기','C']],g:2,out:'프라이머보다 9°C 높고, 5′ 끝이 C다.',fx:S=>{S.assay.P='P-2';}},
-    {l:'P-3',rows:[['길이','18 nt'],['Tm','61.0°C',{w:'프라이머와 비슷하다',lv:2}],['5′ 첫 염기','A']],g:0,out:'Tm이 프라이머와 같다. 프라이머가 붙어 연장을 시작할 때 프로브는 아직 반쯤 떨어져 있다. 잘릴 프로브가 없으면 신호도 없다.',fx:S=>{S.assay.P='P-3';S.assay.d.lowsig=2;}}
-  ],why:'프로브는 프라이머보다 먼저, 더 단단히 붙어 있어야 한다. 그래야 중합효소가 지나가며 자른다. 짧은 프로브가 필요하면 MGB처럼 Tm을 올려 주는 변형을 쓴다.',cx:['probe','mgb']},
-  {t:'quiz',q:'프로브의 Tm을 프라이머보다 높게 잡는 이유는?',opts:[{l:'프라이머가 연장을 시작하기 전에 프로브가 먼저 붙어 있어야 하므로',ok:true},{l:'Tm이 높을수록 형광단이 더 밝아지므로'},{l:'프로브가 프라이머 대신 연장되게 하려고'}],why:'어닐링·연장 온도에서 프로브가 주형에 붙어 있어야 효소가 지나가며 분해한다. 프로브의 3′ 끝은 막혀 있어 연장되지 않는다.'},
-  {t:'fn',run:(S,L,G)=>{G.spend(45,6);G.note('올리고 3종을 주문했다. 합성과 배송에 6일, 45만원.');}},
-  say('seo','주문 넣었어. 올리고가 오면 바로 돌려 보자.')
-]});
+/* ── 1-2 프라이머와 프로브. 후보는 시나리오가 만든다 ── */
+function applySet(S,set){const A=S.assay,d=A.d;Object.keys(set||{}).forEach(k=>{if(k==='snp'){A.snp=1;d.incl=Math.max(d.incl,1);}else d[k]=Math.max(d[k],set[k]);});}
+const cand=(key,list)=>list.map(o=>({l:o.l,rows:o.rows,g:o.g,out:o.out,fx:S=>{S.assay[key]=o.l;applySet(S,o.set);}}));
+add({id:'1-2',ch:1,title:'프라이머와 프로브',sub:'올리고 세 개를 고른다',days:1,goal:'정방향·역방향 프라이머와 프로브를 고르고 주문한다.',steps:S=>{
+  const sc=S.sc;
+  return [
+    say('seo','설계 프로그램이 후보를 뽑아 줬어. 프로그램은 점수만 매기고 판단은 안 해. 숫자를 읽고 골라.','프라이머 기준은 이래. 길이 18~25 nt, Tm 58~62°C, 두 프라이머의 Tm 차이 2°C 이내, GC 40~60%. 같은 염기 4개 연속은 피해. 3′ 끝끼리 강하게 붙는 후보(ΔG가 크게 음수)도 걸러.'),
+    {t:'choice',key:'F',fixed:true,q:'정방향 프라이머(F)를 고른다.',hint:sc.hint.F,opts:cand('F',sc.F),why:'두 프라이머는 같은 어닐링 온도에서 일한다. Tm이 벌어지면 한쪽만 잘 붙는다. 3′ 끝은 연장이 시작되는 자리라, 여기가 지나치게 끈끈하면 엉뚱한 곳에서도 연장이 시작된다.',cx:['primer']},
+    {t:'choice',key:'R',fixed:true,q:'역방향 프라이머(R)를 고른다. 앰플리콘 길이도 여기서 정해진다.',hint:sc.hint.R,opts:cand('R',sc.R),why:'앰플리콘이 짧을수록 매 사이클 연장이 끝까지 간다. 프라이머의 3′ 끝끼리 붙으면 주형 없이도 산물이 생긴다. 그것이 프라이머 다이머다. 같은 프라이머끼리도, 두 프라이머 사이에서도 생긴다.',cx:['amplicon','dimer']},
+    say('seo','다음은 프로브. 5′에 FAM, 3′에 소광단이 붙어. 프라이머보다 **Tm이 8~10°C 높을 것**, 5′ 끝은 G가 아닐 것. 길이는 30 nt를 넘기지 않는 게 좋아.'),
+    {t:'choice',key:'P',fixed:true,q:'프로브를 고른다.',hint:sc.hint.P,opts:cand('P',sc.P),why:'프로브는 프라이머보다 먼저, 더 단단히 붙어 있어야 한다. 그래야 중합효소가 지나가며 자른다. 짧은 프로브가 필요하면 MGB처럼 Tm을 올려 주는 변형을 쓴다.',cx:['probe','mgb']},
+    {t:'draw',tag:'1-2',n:[1,2,3]},
+    {t:'fn',run:(S,L,G)=>{G.spend(45,6);G.note('올리고 3종을 주문했다. 합성과 배송에 6일, 45만원.');}},
+    say('seo','주문 넣었어. 올리고가 오면 바로 돌려 보자.')
+  ];
+}});
 
 /* ── 1-3 첫 런: SYBR Green ── */
 add({id:'1-3',ch:1,title:'첫 런',sub:'SYBR Green으로 프라이머 검증',days:1,goal:'프라이머가 산물 하나만 만드는지 멜트 커브로 확인한다.',steps:[
@@ -76,41 +70,44 @@ add({id:'1-3',ch:1,title:'첫 런',sub:'SYBR Green으로 프라이머 검증',da
     ctl:[{id:'ta',l:'어닐링 온도',o:[[56,'56°C'],[58,'58°C'],[60,'60°C'],[62,'62°C']],d:60},{id:'ntc',l:'NTC (주형 없는 대조)',o:[['y','넣는다'],['n','뺀다 (웰 절약)']]},{id:'rep',l:'반복',o:[[2,'2웰'],[3,'3웰']],d:3}],
     cost:()=>[15,1],
     run:(p,S,L,G)=>{
-      const a=M.assay(S.assay,{ta:p.ta}),d=S.assay.d,sd=G.sd(),base=M.ct(1e5*a.cpg,a.E),tmP=d.long?88:84;
+      const a=M.assay(S.assay,{ta:p.ta}),d=S.assay.d,sd=G.sd(),base=M.ct(1e5*a.cpg,a.E),tmP=S.sc.tmP+(d.long?4:0),tmD=S.sc.tmD;
       const ser=[],lg=[{label:'주형 10⁵ 카피',color:C.ink}],pk=[{tm:tmP,h:1,w:1.1}];
       for(let i=0;i<p.rep;i++)ser.push({ct:base+R.n(0,sd),color:C.ink});
-      if(a.dimer)pk.push({tm:75,h:0.12*a.dimer,w:1.4});
-      if(d.grun)pk.push({tm:79.5,h:p.ta>=62?0.12:0.32,w:1.2});
+      const dm=d.dimer?Math.max(1,a.dimer):0;
+      if(dm)pk.push({tm:tmD,h:0.12*dm,w:1.4});
+      if(d.grun)pk.push({tm:tmP-4.5,h:p.ta>=a.T0+2?0.12:0.32,w:1.2});
       const ms=[{peaks:pk,color:C.ink}];let contam=false,nct=null;
       if(p.ntc==='y'){
         contam=G.contam(L);
         if(contam){nct=31+Math.random()*3;ms.push({peaks:[{tm:tmP,h:0.45,w:1.1}],color:C.red});}
-        else if(a.dimer){nct=38.6-2.8*a.dimer+R.n(0,0.3);ms.push({peaks:[{tm:75,h:0.35+0.15*a.dimer,w:1.4}],color:C.red});}
+        else if(dm){nct=38.6-2.8*dm+R.n(0,0.3);ms.push({peaks:[{tm:tmD,h:0.35+0.15*dm,w:1.4}],color:C.red});}
         else ms.push({peaks:[],color:C.red});
         ser.push({ct:nct,pl:0.55,color:C.red});lg.push({label:'NTC',color:C.red});
       }
       const html=P.amp({title:'SYBR Green · 어닐링 '+p.ta+'°C',series:ser,legend:lg})+P.melt({title:'멜트 커브',series:ms,legend:lg});
       if(p.ntc!=='y')return {html,invalid:true,msg:'NTC가 없네. 이 신호가 주형에서 온 건지, 오염이나 다이머에서 온 건지 지금은 구분할 방법이 없어. **NTC 없는 런은 버리는 런이야.** 다시 돌려.'};
       if(contam){G.codex('carry');return {html,invalid:true,msg:'NTC가 떴고, 멜트 피크가 산물과 같은 온도야. 다이머가 아니라 **오염**이다. 벤치와 피펫을 닦고 시약을 새로 뜯어서 다시 돌려.'};}
-      if(a.dimer)G.know('dimer');if(d.grun)G.know('grun');
-      return {html,data:{dimer:a.dimer,grun:d.grun,ta:p.ta}};
+      if(dm)G.know('dimer');if(d.grun)G.know('grun');
+      return {html,data:{dimer:dm,grun:d.grun,ta:p.ta}};
     },
     done:(res,p,S)=>{S.assay.ta=p.ta;return null;},cx:['sybr','melt','ntc','ct']},
   {t:'quiz',q:'옆자리 지우의 플레이트다. NTC가 Ct 34에서 떴고, NTC의 멜트 피크는 74°C 하나다. 주형 웰의 피크는 84°C다. NTC의 신호는 무엇일까?',
     plot:()=>P.melt({title:'지우의 멜트 커브',series:[{peaks:[{tm:84,h:1,w:1.1}],color:C.ink},{peaks:[{tm:74,h:0.5,w:1.4}],color:C.red}],legend:[{label:'주형 웰',color:C.ink},{label:'NTC',color:C.red}]}),
     opts:[{l:'프라이머 다이머',ok:true},{l:'주형이나 증폭 산물의 오염'},{l:'프로브가 분해되어 생긴 신호'}],why:'오염이라면 NTC의 산물이 주형 웰과 같은 84°C에서 녹는다. 더 낮은 온도의 피크는 더 짧은 산물, 프라이머끼리 만든 다이머다. SYBR 반응에는 프로브가 없다.',cx:['dimer']},
   {t:'choice',if:(S,L)=>!!(L.sybr.res.data.dimer||L.sybr.res.data.grun),
-    q:(S,L)=>{const d=L.sybr.res.data;return '내 플레이트에서 '+[d.dimer?'**NTC의 늦은 증폭과 75°C 피크**(다이머)':'',d.grun?'**79.5°C의 곁 피크**(비특이 산물)':''].filter(Boolean).join(', ')+'가 보였다. 어떻게 할까?';},
+    q:(S,L)=>{const d=L.sybr.res.data;return '내 플레이트에서 '+[d.dimer?'**NTC의 늦은 증폭과 '+S.sc.tmD+'°C 피크**(다이머)':'',d.grun?'**'+(S.sc.tmP-4.5)+'°C의 곁 피크**(비특이 산물)':''].filter(Boolean).join(', ')+'가 보였다. 어떻게 할까?';},
     hint:'지금 고치면 엿새, 나중에 고치면 그동안 쌓은 데이터를 전부 다시 해야 해.',opts:[
       {l:'문제가 된 프라이머를 새로 설계해 주문한다',d:'60만원, 7일 (재주문과 확인 런)',g:2,out:'새 프라이머가 왔다. 다시 돌린 SYBR 런에서 NTC는 평평하고 피크는 하나다.',fx:(S,L,G)=>{G.spend(60,7);redesign(S,'primer');S.facts.sybr='redesign';}},
-      {l:'어닐링 온도를 62°C로 올려서 줄인다',g:1,out:'62°C에서 다시 돌리니 곁 피크가 줄었다. 사라지지는 않았다. 효율을 조금 내주고 시간을 샀다.',fx:(S,L,G)=>{G.spend(15,1);S.assay.ta=62;S.facts.sybr='ta';}},
+      {l:'어닐링 온도를 올려서 줄인다',d:'15만원, 1일',g:1,out:S=>'온도를 올려 가며 다시 돌렸다. '+S.assay.ta+'°C에서 곁 피크가 줄었다. 사라지지는 않았다. 효율을 조금 내주고 시간을 샀다.',fx:(S,L,G)=>{G.spend(15,1);S.assay.ta=S.assay.taOpt+2;S.facts.sybr='ta';}},
       {l:'프로브 방식에서는 신호에 안 잡힌다. 그대로 간다',g:0,out:'프로브는 다이머에 붙지 않으니 그래프에는 안 보일 것이다. 프라이머가 다이머로 새는 만큼 저농도 검체에서 손해를 본다는 건 나중에 알게 된다.',fx:S=>{S.facts.sybr='ignore';}}
     ],why:'프로브 방식에서 다이머와 비특이 산물은 신호를 내지 않는다. 그래도 프라이머와 효소를 먹는다. 주형이 몇 카피뿐일 때 그 차이가 검출과 미검출을 가른다.'},
-  {t:'say',who:'seo',if:(S,L)=>!(L.sybr.res.data.dimer||L.sybr.res.data.grun),lines:['NTC는 평평하고 피크는 하나. 깨끗해. 프라이머는 통과다.']}
+  {t:'say',who:'seo',if:(S,L)=>!(L.sybr.res.data.dimer||L.sybr.res.data.grun),lines:['NTC는 평평하고 피크는 하나. 깨끗해. 프라이머는 통과다.']},
+  {t:'draw',tag:'1-3',n:[1,2,2]}
 ]});
 
-/* ── 1-4 조건 최적화 ── */
-const TEMPS=[54,56,58,60,62,64,66];
+/* ── 1-4 조건 최적화. 최적 온도, 프라이머마다 필요한 농도, Mg²⁺는 시나리오가 정한다 ── */
+const TEMPS=[54,56,58,60,62,64,66],CS=[100,300,900],lvl=x=>CS.indexOf(x);
+const mgDc=x=>x<0?0.25*-x+0.85*Math.max(0,-x-1):0.08*Math.pow(x,1.5),mgPl=x=>x<0?Math.max(0.3,1+0.1*x-0.14*Math.max(0,-x-1)):1-0.03*Math.pow(x,1.5);
 add({id:'1-4',ch:1,title:'조건 잡기',sub:'온도, 농도, 그리고 Mg²⁺',days:1,goal:'프로브 반응의 어닐링 온도와 프라이머 농도를 정한다.',steps:[
   say('seo','이제 프로브를 넣는다. 먼저 형광이 제대로 올라오는지 한 번 보고, 그다음 조건을 잡자.'),
   {t:'exp',key:'probe1',title:'프로브 첫 런',desc:'10⁵ 카피와 10² 카피를 3웰씩, NTC 2웰. 회색 점선은 잘 만든 프로브 어세이에서 기대하는 형광 높이다.',once:true,cost:()=>[20,1],
@@ -126,55 +123,57 @@ add({id:'1-4',ch:1,title:'조건 잡기',sub:'온도, 농도, 그리고 Mg²⁺'
     {l:'프로브 농도를 두 배로 넣는다',g:1,out:'신호가 조금 올랐다. 배경 형광도 같이 올랐고 반응당 원가도 올랐다. 원인은 그대로다.',fx:S=>{S.assay.pboost=1;}},
     {l:'threshold만 넘으면 된다. 그대로 간다',g:0,out:'지금은 넘는다. 시약 로트가 바뀌거나 장비가 바뀌면 넘지 못하는 날이 온다.'}
   ],why:'형광의 높이(ΔRn)는 판정의 여유다. 낮은 신호는 threshold 근처에서 작은 변동에도 양성과 음성이 뒤집힌다.'},
-  say('seo','다음은 **어닐링 온도**. 구배 블록으로 한 번에 일곱 온도를 걸 수 있어. 주형은 10³ 카피.'),
+  say('seo','다음은 **어닐링 온도**. 구배 블록으로 한 번에 일곱 온도를 걸 수 있어. 주형은 10³ 카피. 이 프라이머들이 몇 도를 좋아하는지는 돌려 봐야 알아.'),
   {t:'exp',key:'grad',title:'어닐링 온도 구배',once:true,best:{nb:'y'},worst:{nb:'n'},ctl:[{id:'nb',l:'플레이트 구성',o:[['n','표적 주형만'],['y','근연종 DNA 웰도 함께 (+5만원)']],col:1}],cost:p=>[20+(p.nb==='y'?5:0),1],
     run:(p,S,L,G)=>{
-      const sd=G.sd(),x=S.assay.d.xr;
-      const items=TEMPS.map(T=>{const a=M.assay(S.assay,{ta:T});return {label:T+'°',v:M.ct(1e3*a.cpg,a.E)+R.n(0,sd*0.5)-(T<58?0.15:0),color:C.FAM};});
+      const sd=G.sd(),a0=M.assay(S.assay),T0=a0.T0;
+      const items=TEMPS.map(T=>{const a=M.assay(S.assay,{ta:T});return {label:T+'°',v:M.ct(1e3*a.cpg,a.E)+R.n(0,sd*0.4)-(T<=a0.opt-4?0.15:0),color:C.FAM};});
       let html=P.bars({title:'어닐링 온도별 Ct (표적 10³ 카피)',items,ymin:Math.floor(Math.min.apply(null,items.map(i=>i.v)))-2,ylab:'Ct'});
       if(p.nb==='y'){
-        const row=TEMPS.map(T=>{let c=null;if(x===2&&T<=64)c=26+(T-54)*0.9+(T>=64?2:0);else if(x===1&&T<=58)c=32.5+(T-54)*0.8;else if(T<=54)c=37.2;return c==null?{t:'−',c:'ok'}:{t:f1(c),c:'bad'};});
-        html+=P.table({title:'근연종 N. mitis DNA 10⁶ 카피 웰의 Ct',head:TEMPS.map(T=>T+'°'),rows:[row],note:'− 는 40사이클까지 증폭 없음.'});
-        if(x)G.know('xr');
+        const row=TEMPS.map(T=>{const r=T-T0,ax=M.assay(S.assay,{ta:T}).xr;let c=null;if(ax===2)c=27.4+0.45*r;else if(ax===1)c=r<=0?34.8+0.45*r:34.8+0.9*(r-2);else if(r<=-6)c=37.2;return c==null?{t:'−',c:'ok'}:{t:f1(c),c:'bad'};});
+        html+=P.table({title:'근연종 '+S.sc.nb[0]+' DNA 10⁶ 카피 웰의 Ct',head:TEMPS.map(T=>T+'°'),rows:[row],note:'− 는 40사이클까지 증폭 없음.'});
+        if(S.assay.d.xr)G.know('xr');
       }
       S.facts.nb=p.nb==='y';
       return {html,data:{nb:p.nb==='y'}};
     },cx:['ta']},
-  {t:'choice',key:'ta',q:'어닐링 온도를 몇 도로 정할까?',hint:'Ct가 유지되는 범위 안에서 가장 높은 온도. 근연종 웰을 넣었다면 그 줄도 같이 봐.',opts:[
-    {l:'56°C',v:56,g:0,out:'Ct는 가장 좋아 보인다. 이 온도에서는 조금 다른 서열에도 프라이머가 붙는다.',fx:S=>{S.assay.ta=56;}},
-    {l:'58°C',v:58,g:1,out:'무난하다. 다만 더 올려도 Ct가 그대로라면 굳이 낮게 둘 이유가 없다.',fx:S=>{S.assay.ta=58;}},
-    {l:'60°C',v:60,g:2,out:'Ct와 형광이 유지되는 가장 높은 온도다.',fx:S=>{S.assay.ta=60;}},
-    {l:'62°C',v:62,g:S=>S.assay.d.xr&&S.assay.known.xr?2:1,out:S=>S.assay.d.xr&&S.assay.known.xr?'Ct를 0.8쯤 내주고 근연종 신호를 눌렀다. 근본 해결은 아니지만 방향은 맞다.':'Ct가 0.8쯤 늦어졌다. 얻은 것 없이 감도를 내줬다.',fx:S=>{S.assay.ta=62;}},
-    {l:'64°C',v:64,g:0,out:'Ct가 2.5 늦어졌다. 저농도 검체가 미검출로 넘어간다.',fx:S=>{S.assay.ta=64;}}
-  ],why:'온도가 낮으면 덜 맞는 서열에도 붙고, 높으면 맞는 서열에도 못 붙는다. Ct와 형광이 유지되는 가장 높은 온도가 특이도와 감도를 함께 지키는 자리다.'},
-  say('seo','이번엔 **프라이머 농도**. 정방향과 역방향을 100, 300, 900 nM으로 조합한 아홉 칸이야.'),
+  {t:'choice',key:'ta',fixed:true,q:'어닐링 온도를 몇 도로 정할까?',hint:'Ct가 유지되는 범위 안에서 가장 높은 온도. 근연종 웰을 넣었다면 그 줄도 같이 봐.',opts:S=>{
+    const A=S.assay,a0=M.assay(A),ref=M.ct(1e3,M.assay(A,{ta:a0.opt}).E),xk=A.d.xr&&A.known.xr;
+    return [56,58,60,62,64].map(T=>{
+      const d=T-a0.opt,dc=f1(Math.max(0,M.ct(1e3,M.assay(A,{ta:T}).E)-ref)),hit=xk&&d===2&&T>=a0.T0+2,g=d===0?2:d===2?(hit?2:1):d===-2?1:0;
+      const out=d<=-4?'Ct는 가장 좋아 보인다. 이 온도에서는 조금 다른 서열에도 프라이머가 붙는다.':d===-2?'무난하다. 다만 2°C 더 올려도 Ct가 그대로다. 굳이 낮게 둘 이유가 없다.':d===0?'Ct와 형광이 유지되는 가장 높은 온도다.':d===2?(hit?'Ct를 '+dc+'쯤 내주고 근연종 신호를 눌렀다. 근본 해결은 아니지만 방향은 맞다.':'Ct가 '+dc+'쯤 늦어졌다. 얻은 것 없이 감도를 내줬다.'):'Ct가 '+dc+' 늦어졌다. 저농도 검체가 미검출로 넘어간다.';
+      return {l:T+'°C',v:T,g,out,fx:S=>{S.assay.ta=T;}};
+    });
+  },why:'온도가 낮으면 덜 맞는 서열에도 붙고, 높으면 맞는 서열에도 못 붙는다. Ct와 형광이 유지되는 가장 높은 온도가 특이도와 감도를 함께 지키는 자리다. 그 자리는 프라이머마다 다르다.'},
+  say('seo','이번엔 **프라이머 농도**. 정방향과 역방향을 100, 300, 900 nM으로 조합한 아홉 칸이야. 두 프라이머가 필요한 양이 같으라는 법은 없어.'),
   {t:'exp',key:'matrix',title:'프라이머 농도 매트릭스',once:true,cost:()=>[25,1],
-    run:(p,S,L,G)=>{
-      const cs=[100,300,900],pen={100:0.9,300:0,900:-0.08},plf={100:0.72,300:1,900:1.03},a=M.assay(S.assay,{conc:300}),base=M.ct(1e3*a.cpg,a.E),dm=S.assay.d.dimer>0;
-      const v1=cs.map(f=>cs.map(r=>base+pen[f]+pen[r]+R.n(0,0.05))),v2=cs.map(f=>cs.map(r=>a.pl*plf[f]*plf[r]));
-      const lab=cs.map(c=>c+' nM');
-      return {html:P.heat({title:'Ct (표적 10³ 카피) · 세로 F, 가로 R',rows:lab,cols:lab,vals:v1,lo:base-0.3,hi:base+1.9,fmt:(v,i,j)=>f1(v)+(dm&&(cs[i]===900||cs[j]===900)?' ⚠':'')})+P.heat({title:'형광 높이 (ΔRn)',rows:lab,cols:lab,vals:v2,lo:a.pl*1.1,hi:a.pl*0.45,rgb:'28,43,74',fmt:v=>f2(v),note:dm?'⚠ 표시는 SYBR 확인에서 NTC가 뜬 조합이다.':''}),data:{}};
+    run:(p,S)=>{
+      const nd=S.sc.need,pen=(c,n)=>{const d=lvl(c)-lvl(n);return d<0?-0.9*d:-0.06*d;},plf=(c,n)=>{const d=lvl(c)-lvl(n);return d<0?Math.pow(0.72,-d):1+0.02*d;};
+      const a=M.assay(S.assay,{neutral:1}),base=M.ct(1e3*a.cpg,a.E),dm=S.assay.d.dimer>0,lab=CS.map(c=>c+' nM');
+      const v1=CS.map(f=>CS.map(r=>base+pen(f,nd.F)+pen(r,nd.R)+R.n(0,0.04))),v2=CS.map(f=>CS.map(r=>a.pl*plf(f,nd.F)*plf(r,nd.R)));
+      return {html:P.heat({title:'Ct (표적 10³ 카피) · 세로 F, 가로 R',rows:lab,cols:lab,vals:v1,lo:base-0.3,hi:base+1.9,fmt:(v,i,j)=>f1(v)+(dm&&(i===2||j===2)?' ⚠':'')})+P.heat({title:'형광 높이 (ΔRn)',rows:lab,cols:lab,vals:v2,lo:a.pl*1.1,hi:a.pl*0.45,rgb:'28,43,74',fmt:v=>f2(v),note:dm?'⚠ 표시는 SYBR 확인에서 NTC가 뜬 조합이다.':''}),data:{}};
     },cx:['matrix']},
-  {t:'choice',key:'conc',q:'프라이머 농도를 얼마로 정할까?',hint:'Ct와 형광이 충분한 가장 낮은 농도. 많이 넣는다고 좋은 게 아니야.',opts:[
-    {l:'각 100 nM',g:0,out:'Ct가 1.8 늦고 형광이 반으로 줄었다. 프라이머가 모자라 후반 사이클에서 증폭이 꺾인다.',fx:S=>{S.assay.conc=100;}},
-    {l:'각 300 nM',g:2,out:'Ct도 형광도 충분하다. 더 넣어도 얻는 것이 거의 없는 지점이다.',fx:S=>{S.assay.conc=300;}},
-    {l:'각 900 nM',g:S=>S.assay.d.dimer?0:1,out:S=>S.assay.d.dimer?'Ct는 0.1 좋아졌다. 다이머가 있는 프라이머를 세 배로 넣었으니 다이머도 세 배로 생긴다.':'Ct는 0.1 좋아졌다. 원가는 세 배가 됐고, 프라이머끼리 만날 확률도 올라갔다.',fx:S=>{S.assay.conc=900;}}
-  ],why:'프라이머가 모자라면 증폭이 일찍 꺾이고, 넘치면 프라이머끼리 붙을 기회가 늘어난다. 프로브는 보통 100~250 nM 범위에서 같은 방식으로 정한다.'},
-  {t:'choice',key:'mgq',free:true,q:'효소 버퍼를 자체 조성으로 갈 수도 있다. Mg²⁺ 적정을 해 볼까?',opts:[
-    {l:'해 본다',d:'20만원, 1일',v:1,out:'여섯 농도를 한 줄로 건다.'},
-    {l:'상용 마스터믹스를 쓸 거라 건너뛴다',v:0,out:'상용 마스터믹스는 Mg²⁺가 이미 맞춰져 있다. 자체 조성으로 바꾸는 날 다시 만나게 될 주제다.'}
+  {t:'assign',key:'conc',q:'프라이머 농도를 얼마로 정할까? Ct와 형광이 충분한 가장 낮은 농도를 고른다.',rows:[{id:'F',l:'정방향 (F)',d:'표의 세로줄'},{id:'R',l:'역방향 (R)',d:'표의 가로줄'}],opts:CS.map(c=>[c,c+' nM']),best:S=>({F:S.sc.need.F,R:S.sc.need.R}),worst:()=>({F:100,R:100}),
+    done:(m,S)=>{
+      const A=S.assay,nd=S.sc.need,dF=lvl(m.F)-lvl(nd.F),dR=lvl(m.R)-lvl(nd.R);
+      A.cF=m.F;A.cR=m.R;A.under=dF<0||dR<0?1:0;A.over=dF>0||dR>0?1:0;
+      const g=A.under?0:A.over?(A.d.dimer?0:1):2;
+      return {g,out:A.under?'프라이머가 모자란 쪽이 있다. Ct가 늦고 형광이 줄었다. 후반 사이클에서 증폭이 꺾인다.':A.over?(A.d.dimer?'Ct는 충분하다. 다이머가 있는 프라이머를 필요 이상으로 넣었으니 다이머도 그만큼 는다.':'Ct와 형광은 충분하다. 다만 더 낮은 농도에서도 같은 값이 나왔다. 원가가 오르고 프라이머끼리 만날 기회가 는다.'):'Ct와 형광이 충분한 가장 낮은 농도다.'+(nd.F!==nd.R?' 두 프라이머가 필요한 양이 서로 달랐다.':''),why:'프라이머가 모자라면 증폭이 일찍 꺾이고, 넘치면 프라이머끼리 붙을 기회가 늘어난다. 두 프라이머가 필요한 양은 다를 수 있어서 한 줄이 아니라 매트릭스로 본다. 프로브는 보통 100~250 nM 범위에서 같은 방식으로 정한다.'};
+    }},
+  {t:'choice',key:'mgq',free:true,fixed:true,q:'효소 버퍼를 자체 조성으로 갈 수도 있다. Mg²⁺ 적정을 해 볼까?',opts:[
+    {l:'해 본다',d:'20만원, 1일',v:1,g:2,out:'여섯 농도를 한 줄로 건다.'},
+    {l:'상용 마스터믹스를 쓸 거라 건너뛴다',v:0,g:1,out:'상용 마스터믹스는 Mg²⁺가 이미 맞춰져 있다. 자체 조성으로 바꾸는 날 다시 만나게 될 주제다.'}
   ]},
   {t:'exp',key:'mg',if:(S,L)=>L.mgq===1,title:'Mg²⁺ 적정',once:true,cost:()=>[20,1],
     run:(p,S)=>{
-      const cs=[1.5,2,3,4,5,6],dc=[2.6,1.1,0.25,0,0.08,0.3],pl=[0.38,0.62,0.9,1,0.97,0.88],a=M.assay(S.assay),base=M.ct(1e3*a.cpg,a.E);
-      return {html:P.bars({title:'Mg²⁺ 농도별 Ct (표적 10³ 카피)',items:cs.map((c,i)=>({label:c+' mM',v:base+dc[i],color:C.teal})),ymin:Math.floor(base)-2,ylab:'Ct'})+P.table({title:'같은 웰의 형광 높이와 NTC',head:['Mg²⁺'].concat(cs.map(c=>c+'')),rows:[['ΔRn'].concat(pl.map(v=>f2(v*a.pl))),['NTC·곁 산물','−','−','−','−',{t:'약함',c:'mid'},{t:'뚜렷',c:'bad'}]],rh:true}),data:{}};
+      const cs=[1.5,2,3,4,5,6],o=S.assay.mgOpt,a=M.assay(S.assay),base=M.ct(1e3*a.cpg,a.E);
+      return {html:P.bars({title:'Mg²⁺ 농도별 Ct (표적 10³ 카피)',items:cs.map(c=>({label:c+' mM',v:base+mgDc(c-o),color:C.teal})),ymin:Math.floor(base)-2,ylab:'Ct'})+P.table({title:'같은 웰의 형광 높이와 NTC',head:['Mg²⁺'].concat(cs.map(c=>c+'')),rows:[['ΔRn'].concat(cs.map(c=>f2(mgPl(c-o)*a.pl))),['NTC·곁 산물'].concat(cs.map(c=>c-o>=2?{t:'뚜렷',c:'bad'}:c-o>=1?{t:'약함',c:'mid'}:'−'))],rh:true}),data:{}};
     },cx:['mg']},
-  {t:'choice',key:'mgv',if:(S,L)=>L.mgq===1,q:'Mg²⁺를 몇 mM로 정할까?',opts:[
-    {l:'2 mM',g:0,out:'Ct가 1 넘게 늦다. 효소가 일할 Mg²⁺가 모자란다.',fx:S=>{S.assay.mg=2;}},
-    {l:'4 mM',g:2,out:'Ct가 가장 이르고 형광이 가장 높고 NTC가 깨끗한 자리다.',fx:S=>{S.assay.mg=4;}},
-    {l:'6 mM',g:1,out:'증폭은 된다. NTC와 곁 산물이 보이기 시작한 농도다.',fx:S=>{S.assay.mg=6;}}
-  ],why:'Mg²⁺가 부족하면 효소가 느리고, 넘치면 덜 맞는 결합까지 안정해져 비특이 산물이 늘어난다. dNTP가 Mg²⁺를 붙잡으므로 dNTP 농도를 바꾸면 Mg²⁺도 다시 잡는다.'},
-  {t:'quiz',q:'온도 구배에서 54°C의 Ct가 가장 낮았다. 54°C로 정해도 될까?',opts:[{l:'안 된다. 낮은 온도에서는 비표적 서열에도 프라이머가 붙는다',ok:true},{l:'된다. Ct가 낮을수록 감도가 좋은 것이다'},{l:'된다. 온도가 낮을수록 효소가 오래 산다'}],why:'Ct 0.2의 이득과 특이도를 바꾸는 셈이다. 온도는 표적만 보고 정하지 않는다. 근연종 DNA를 같이 걸어 봐야 그 온도의 값을 안다.',cx:['ta']}
+  {t:'choice',key:'mgv',fixed:true,if:(S,L)=>L.mgq===1,q:'Mg²⁺를 몇 mM로 정할까?',opts:S=>{
+    const o=S.assay.mgOpt;
+    return [2,3,4,5,6].map(c=>{const d=c-o;return {l:c+' mM',g:d===0?2:Math.abs(d)===1?1:0,out:d===0?'Ct가 가장 이르고 형광이 가장 높고 NTC가 깨끗한 자리다.':d===-1?'증폭은 된다. Ct가 조금 늦고 형광이 덜 올라온다. 여유가 없는 자리다.':d<-1?'Ct가 1 넘게 늦다. 효소가 일할 Mg²⁺가 모자란다.':d===1?'증폭은 된다. NTC에 곁 산물이 보이기 시작한 농도다.':'Ct는 비슷하다. NTC의 곁 산물이 뚜렷하다. 덜 맞는 결합까지 붙들어 주는 농도다.',fx:S=>{S.assay.mg=c;}};});
+  },why:'Mg²⁺가 부족하면 효소가 느리고, 넘치면 덜 맞는 결합까지 안정해져 비특이 산물이 늘어난다. dNTP가 Mg²⁺를 붙잡으므로 dNTP 농도를 바꾸면 Mg²⁺도 다시 잡는다.'},
+  {t:'draw',tag:'1-4',n:[1,2,2]}
 ]});
 
 /* ── 1-5 표준곡선 ── */
@@ -190,30 +189,30 @@ function runStd(p,S,G,inject){
     }
   }
   if(inject&&p.rep>=2){const cand=pts.filter(q=>q.x<top&&q.x>top-p.pts+1);if(cand.length){out=R.pick(cand);out.y+=1.35;out.out=true;}}
-  const fit=M.fit(pts),pass=fit.E>=0.9&&fit.E<=1.1&&fit.r2>=0.98;
+  const fit=M.fit(pts),pass=fit.E>=0.9&&fit.E<=1.1&&fit.r2>=D(S).r2;
   const html=P.std({title:'표준곡선 · '+p.pts+'포인트 × '+p.rep+'반복',pts,fit})+`<p class="read">기울기 <b>${f2(fit.slope)}</b> · 효율 <b>${(fit.E*100).toFixed(1)}%</b> · R² <b>${fit.r2.toFixed(3)}</b>${drop?' · 미검출 '+drop+'웰':''}</p>`;
   return {html,data:{E:fit.E,r2:fit.r2,slope:fit.slope,pts:p.pts,rep:p.rep,care:p.dil==='care',out:!!out,outX:out?out.x:null,trueE:a.E,pass,raw:pts}};
 }
 /* 이상치를 처리한 뒤 다시 계산한다 */
 function refit(S,L,pts){
-  const d=L.std.res.data,fit=M.fit(pts),pass=fit.E>=0.9&&fit.E<=1.1&&fit.r2>=0.98;
+  const d=L.std.res.data,fit=M.fit(pts),pass=fit.E>=0.9&&fit.E<=1.1&&fit.r2>=D(S).r2;
   Object.assign(d,{E:fit.E,r2:fit.r2,slope:fit.slope,pass,out:false,raw:pts});stdFact(S,d);
   return {html:P.std({title:'다시 계산한 표준곡선',pts,fit})+`<p class="read">기울기 <b>${f2(fit.slope)}</b> · 효율 <b>${(fit.E*100).toFixed(1)}%</b> · R² <b>${fit.r2.toFixed(3)}</b></p>`};
 }
 const stdFact=(S,d)=>{S.facts.std={pts:d.pts,rep:d.rep,care:d.care,E:d.E,r2:d.r2,pass:d.pass};};
 add({id:'1-5',ch:1,title:'표준곡선',sub:'증폭 효율을 숫자로',days:1,goal:'계열 희석으로 효율과 직선성을 구한다.',steps:[
-  say('seo','이제 숫자로 말할 차례야. **증폭 효율.** 농도를 아는 표준물질을 계열 희석해서 log 농도와 Ct가 직선인지, 기울기가 얼마인지 본다.','표준물질은 타깃 구간을 넣은 플라스미드야. 4,000 bp이고 10 ng/µL로 재 놨어. 먼저 이게 µL당 몇 카피인지 계산해 봐.','copies/µL = 농도(ng/µL) × 6.022×10²³ ÷ (길이(bp) × 650 × 10⁹)'),
-  {t:'quiz',q:'4,000 bp 플라스미드 10 ng/µL는 µL당 약 몇 카피인가?',opts:[{l:'2.3 × 10⁹',ok:true},{l:'2.3 × 10⁷'},{l:'1.5 × 10¹¹'},{l:'6.0 × 10⁶'}],why:'10 × 6.022×10²³ ÷ (4,000 × 650 × 10⁹) ≈ 2.3×10⁹. 이 값에서 출발해 희석한다. 여기서 틀리면 뒤의 LoD가 전부 틀린다.',cx:['copies']},
-  {t:'exp',key:'std',title:'표준곡선 실험',desc:'10배 계열 희석. 7포인트는 10⁷~10¹, 5포인트는 10⁶~10², 3포인트는 10⁶~10⁴ 카피다.',max:3,best:{pts:7,rep:3,dil:'care'},worst:{pts:3,rep:1,dil:'fast'},
+  say('seo','이제 숫자로 말할 차례야. **증폭 효율.** 농도를 아는 표준물질을 계열 희석해서 log 농도와 Ct가 직선인지, 기울기가 얼마인지 본다.','표준물질은 타깃 구간을 넣은 플라스미드야. 흡광도로 농도를 재 놨어. 먼저 원액이 µL당 몇 카피인지 계산해 봐.'),
+  {t:'draw',tag:'1-5c',n:1},
+  {t:'exp',key:'std',title:'표준곡선 실험',desc:S=>'10배 계열 희석. 7포인트는 10⁷~10¹, 5포인트는 10⁶~10², 3포인트는 10⁶~10⁴ 카피다. 합격 기준은 효율 90~110%, R² '+D(S).r2+' 이상.',max:3,best:{pts:7,rep:3,dil:'care'},worst:{pts:3,rep:1,dil:'fast'},
     ctl:[{id:'pts',l:'농도 포인트',o:[[3,'3개'],[5,'5개'],[7,'7개']]},{id:'rep',l:'포인트당 반복',o:[[1,'1웰'],[2,'2웰'],[3,'3웰']]},{id:'dil',l:'희석 방식',o:[['fast','빠르게 (팁 재사용)'],['care','꼼꼼히 (매번 새 팁, 볼텍싱)']],col:1}],
     cost:p=>[Math.round(10+p.pts*p.rep*0.8),p.dil==='care'?2:1],
-    run:(p,S,L,G)=>runStd(p,S,G,Math.random()<(G.stat('hand')<=2?0.6:0.25)),
+    run:(p,S,L,G)=>runStd(p,S,G,Math.random()<Math.min(0.9,(G.stat('hand')<=2?0.6:0.25)*D(S).out)),
     done:(res,p,S)=>{
       const d=res.data,g=d.pts>=5&&d.rep>=3&&d.care?2:(d.pts<5||d.rep<2)?0:1;stdFact(S,d);
       return {g,out:g===2?'5포인트 이상, 3반복, 꼼꼼한 희석. 기울기를 믿을 수 있는 설계다.':g===1?'쓸 수는 있다. 포인트, 반복, 희석 중 한 군데가 약하다.':'포인트나 반복이 너무 적다. 점 세 개는 어떻게 그어도 직선이 된다.',why:'효율은 기울기 하나에서 나온다. 농도 범위가 좁거나 반복이 없으면 웰 하나의 오차가 기울기를 통째로 바꾼다. 보통 5개 이상 농도, 3반복으로 잡는다.'};
     },cx:['std','eff']},
-  {t:'quiz',q:'내 표준곡선은 합격인가? 기준은 효율 90~110%, R² 0.98 이상.',opts:(S,L)=>{const ok=L.std.res.data.pass;return [{l:'합격',ok:ok},{l:'불합격',ok:!ok}];},
-    why:(S,L)=>{const d=L.std.res.data;return '효율 '+(d.E*100).toFixed(1)+'%, R² '+d.r2.toFixed(3)+'. '+(d.pass?'두 기준을 모두 채웠다.':(d.E<0.9?'효율이 90%에 못 미친다.':d.E>1.1?'효율이 110%를 넘는다.':'R²가 0.98에 못 미친다.'))+' 효율 = 10^(−1/기울기) − 1이고, 기울기 −3.32가 100%다.';}},
+  {t:'quiz',fixed:true,q:S=>'내 표준곡선은 합격인가? 기준은 효율 90~110%, R² '+D(S).r2+' 이상.',opts:(S,L)=>{const ok=L.std.res.data.pass;return [{l:'합격',ok:ok},{l:'불합격',ok:!ok}];},
+    why:(S,L)=>{const d=L.std.res.data;return '효율 '+(d.E*100).toFixed(1)+'%, R² '+d.r2.toFixed(3)+'. '+(d.pass?'두 기준을 모두 채웠다.':(d.E<0.9?'효율이 90%에 못 미친다.':d.E>1.1?'효율이 110%를 넘는다.':'R²가 '+D(S).r2+'에 못 미친다.'))+' 효율 = 10^(−1/기울기) − 1이고, 기울기 −3.32가 100%다.';}},
   {t:'choice',if:(S,L)=>L.std.res.data.out,q:(S,L)=>'10'+P.sup(L.std.res.data.outX)+' 카피 포인트의 한 웰이 다른 반복보다 1.4 Ct 늦다. 이 웰을 빼면 R²가 올라간다.',hint:'빼도 되는지보다, 뺀 걸 남이 알 수 있는지가 먼저야.',opts:[
     {l:'말없이 빼고 다시 계산한다',g:0,out:'곡선은 예뻐졌다. 원자료에서 웰 하나가 사라진 이유를 아는 사람은 나뿐이다.',fx:(S,L,G)=>{S.facts.out='delete';G.trust(-6);return refit(S,L,L.std.res.data.raw.filter(q=>!q.out));}},
     {l:'사전에 정한 제외 기준에 해당하는지 확인하고, 뺀 사실과 이유를 기록한다',g:2,out:'절차서의 이상치 기준에 해당했다. 원자료는 그대로 두고, 분석에서 제외한 웰과 사유를 적었다.',fx:(S,L,G)=>{S.facts.out='record';G.trust(3);return refit(S,L,L.std.res.data.raw.filter(q=>!q.out));}},
@@ -224,24 +223,30 @@ add({id:'1-5',ch:1,title:'표준곡선',sub:'증폭 효율을 숫자로',days:1,
     {l:'효율이 높으면 좋은 것이다. 진행한다',g:0,out:'110%를 넘는 효율은 좋은 효율이 아니라 틀린 희석이다. 이 곡선으로 계산한 농도는 전부 어긋난다.'},
     {l:'threshold를 옮겨 기울기를 맞춘다',g:0,out:'숫자는 맞췄다. 희석이 틀렸다는 사실은 그대로다.',fx:(S,L,G)=>{G.trust(-5);}}
   ],why:'팁을 재사용하면 앞 단계의 진한 용액이 묻어 넘어간다. 10배 희석이 실제로는 8배쯤 된다. 농도 간격이 좁아지니 Ct 간격도 좁아지고, 기울기가 눕는다.',cx:['eff110']},
-  {t:'choice',if:(S,L)=>L.std.res.data.trueE<0.9,q:(S,L)=>'효율이 '+(L.std.res.data.E*100).toFixed(0)+'%다. 희석은 문제가 없어 보인다. 어세이 자체가 느리다.',hint:'프라이머 세트를 골랐을 때를 떠올려 봐. 앰플리콘 길이, Tm 차이.',opts:[
-    {l:'프라이머 문제로 보고 재설계한 뒤 다시 측정한다',d:'55만원 안팎, 8일',g:2,out:'새 프라이머로 다시 그린 곡선이다.',fx:(S,L,G)=>{redesign(S,'primer');const p=L.std.p;G.spend(45+Math.round(10+p.pts*p.rep*0.8),8);const r=runStd(p,S,G,false);L.std={p,res:r};stdFact(S,r.data);return {html:r.html};}},
-    {l:'연장 시간을 30초에서 60초로 늘려 다시 측정한다',d:'재측정 비용, 2일',g:1,out:'런 시간이 길어졌다. 다시 그린 곡선이다.',fx:(S,L,G)=>{S.assay.ext=1;const p=L.std.p;G.spend(Math.round(10+p.pts*p.rep*0.8),2);const r=runStd(p,S,G,false);L.std={p,res:r};stdFact(S,r.data);return {html:r.html};}},
-    {l:'기준에 조금 못 미치지만 진행한다',g:0,out:'효율 80%대 어세이는 농도가 10배 줄 때마다 Ct가 0.5씩 더 밀린다. 저농도에서 그 차이가 미검출이 된다.'}
-  ],why:'효율이 낮은 원인은 대개 설계에 있다. 긴 앰플리콘, 프라이머 Tm 불균형, 주형의 2차 구조. 연장 시간으로 일부는 메워지지만 런이 길어진다.'}
+  {t:'choice',if:(S,L)=>L.std.res.data.trueE<0.9,q:(S,L)=>'효율이 '+(L.std.res.data.E*100).toFixed(0)+'%다. 희석은 문제가 없어 보인다. 어세이 자체가 느리다.',hint:'프라이머를 골랐을 때와 조건을 정했을 때를 떠올려 봐. 앰플리콘 길이, Tm 차이, 어닐링 온도, 프라이머 농도.',opts:(S,L)=>{
+    const A=S.assay,a=M.assay(A),prim=!!(A.d.long||A.d.tmgap||A.d.grun||A.d.dimer>=2),cond=A.ta>a.opt+1||!!A.under||(A.mg!=null&&A.mg<=A.mgOpt-2);
+    const rerun=(G,extra,days)=>{const p=L.std.p;G.spend(extra+Math.round(10+p.pts*p.rep*0.8),days);const r=runStd(p,S,G,false);L.std={p,res:r};stdFact(S,r.data);return {html:r.html};};
+    return [
+      {l:'프라이머 문제로 보고 재설계한 뒤 다시 측정한다',d:'55만원 안팎, 8일',g:prim?2:0,out:()=>L.std.res.data.trueE<0.9?'새 프라이머로도 효율은 기준에 못 미친다. 원인이 프라이머에만 있지 않았다.':'새 프라이머로 다시 그린 곡선이다.',fx:(S,L,G)=>{redesign(S,'primer');return rerun(G,45,8);}},
+      {l:'조건이 지나쳤다. 온도와 농도를 앞에서 본 최적값으로 되돌려 다시 측정한다',if:()=>cond,d:'재측정 비용, 2일',g:prim?1:2,out:()=>L.std.res.data.trueE<0.9?'조건을 되돌렸다. 조금 나아졌지만 아직 기준에 못 미친다. 프라이머에도 원인이 있다.':'조건을 되돌리니 효율이 제자리로 왔다.',fx:(S,L,G)=>{A.ta=M.assay(A).opt;A.under=0;A.cF=Math.max(A.cF,S.sc.need.F);A.cR=Math.max(A.cR,S.sc.need.R);if(A.mg!=null&&A.mg<A.mgOpt)A.mg=A.mgOpt;return rerun(G,0,2);}},
+      {l:'연장 시간을 30초에서 60초로 늘려 다시 측정한다',d:'재측정 비용, 2일',g:1,out:'런 시간이 길어졌다. 다시 그린 곡선이다.',fx:(S,L,G)=>{A.ext=1;return rerun(G,0,2);}},
+      {l:'기준에 조금 못 미치지만 진행한다',g:0,out:'효율 80%대 어세이는 농도가 10배 줄 때마다 Ct가 0.5씩 더 밀린다. 저농도에서 그 차이가 미검출이 된다.'}
+    ];
+  },why:'효율이 낮은 원인은 설계에도, 조건에도 있다. 긴 앰플리콘과 프라이머 Tm 불균형은 설계의 문제고, 지나치게 높은 어닐링 온도와 모자란 프라이머는 조건의 문제다. 원인을 가려서 고친다. 연장 시간으로 일부는 메워지지만 런이 길어진다.'},
+  {t:'draw',tag:'1-5',n:[1,2,2]}
 ]});
 
 /* ── 1-6 검출한계 ── */
 const LV={wide:[100,30,10,3,1],narrow:[20,10,5,3,1],high:[1000,100,10]};
 add({id:'1-6',ch:1,title:'검출한계',sub:'LoD는 양성률로 말한다',days:1,goal:'95% 확률로 검출되는 최저 농도를 정한다.',steps:[
   say('seo','**검출한계(LoD).** 이 키트가 95% 확률로 잡아내는 가장 낮은 농도야.','저농도에서는 운이 끼어. 반응당 평균 1카피를 넣어도 어떤 웰에는 0카피가 들어가. 그래서 한두 번 양성이 나왔다고 LoD가 되는 게 아니야. 여러 번 돌려서 **양성률**로 말해.'),
-  {t:'quiz',q:'반응당 평균 1카피가 들어가도록 희석했다. 어세이가 완벽하다면 양성률은 약 얼마일까?',opts:[{l:'약 63%',ok:true},{l:'100%'},{l:'약 37%'},{l:'50%'}],why:'0카피가 들어갈 확률이 e⁻¹ ≈ 37%다. 주형이 없는 웰은 아무리 좋은 키트도 음성이다. 평균 3카피라야 0카피 확률이 5%로 내려간다.',cx:['poisson']},
+  {t:'draw',tag:'1-6p',n:1},
   {t:'exp',key:'lod',title:'LoD 시험',desc:'농도 수준과 반복수를 정한다. 단위는 반응당 게놈 카피.',max:2,best:{lv:'narrow',rep:24},worst:{lv:'high',rep:3},
     ctl:[{id:'lv',l:'농도 수준',o:[['wide','100 · 30 · 10 · 3 · 1'],['narrow','20 · 10 · 5 · 3 · 1'],['high','1000 · 100 · 10']],col:1},{id:'rep',l:'수준당 반복',o:[[3,'3'],[8,'8'],[20,'20'],[24,'24']]}],
     cost:p=>{const w=LV[p.lv].length*p.rep;return [Math.round(10+w*0.8),w>48?2:1];},
     run:(p,S)=>{const a=M.assay(S.assay),rows=LV[p.lv].map(c=>({c,pos:R.binom(p.rep,1-Math.exp(-c*a.cpg*a.k)),n:p.rep}));return {html:P.hits({title:'LoD 시험 · 수준당 '+p.rep+'반복',rows,unit:'카피/반응'}),data:{rows,n:p.rep}};},
     cx:['lod']},
-  {t:'choice',key:'lodv',q:'LoD를 얼마로 선언할까?',hint:'양성률 95% 이상인 가장 낮은 농도. 그리고 그 95%를 말할 만큼 반복했는지.',
+  {t:'choice',key:'lodv',fixed:true,q:'LoD를 얼마로 선언할까?',hint:'양성률 95% 이상인 가장 낮은 농도. 그리고 그 95%를 말할 만큼 반복했는지.',
     opts:(S,L)=>{
       const rows=L.lod.res.data.rows,n=L.lod.res.data.n,a=M.assay(S.assay);
       const valid=rows.map((r,i)=>rows.slice(0,i+1).every(q=>q.pos/q.n>=0.95)),proper=valid.lastIndexOf(true);
@@ -256,33 +261,35 @@ add({id:'1-6',ch:1,title:'검출한계',sub:'LoD는 양성률로 말한다',days
           out:()=>pos20>=19?'20반복 중 '+pos20+'회 양성. LoD = '+cand.c+' 카피/반응으로 선언한다.':'20반복 중 '+pos20+'회만 양성이었다. 적은 반복에서 전부 양성이었던 건 운이었다. 한 단계 위인 '+v+' 카피로 선언한다.'});
       }
       return o;
-    },why:'3번 중 3번 양성이어도 참 양성률은 30%일 수 있다. 20번 중 19번 이상 양성이어야 95%라는 말에 무게가 실린다. LoD는 값과 반복수를 함께 적는다.',cx:['ci','loq']}
+    },why:'3번 중 3번 양성이어도 참 양성률은 30%일 수 있다. 20번 중 19번 이상 양성이어야 95%라는 말에 무게가 실린다. LoD는 값과 반복수를 함께 적는다.',cx:['ci','loq']},
+  {t:'draw',tag:'1-6',n:[1,2,2]},
+  {t:'draw',tag:'read1',n:1,p:[0.5,0.8,1]}
 ]});
 
 /* ── 1-7 특이도 패널 ── */
-const PANEL=[
+const panel=S=>[
   {id:'t1',l:'표준 균주',d:'분양 기관의 기준주 1주',cost:15},
   {id:'t2',l:'국내 임상 분리주 3주',d:'서로 다른 병원에서 분리',cost:30},
   {id:'t3',l:'해외 분리주 2주',d:'유전형이 다른 계통',cost:35},
   {id:'t4',l:'플라스미드 결손 균주 2주',d:'pNX가 없다고 보고된 균주',cost:30},
-  {id:'n1',l:'근연종 N. mitis',d:'같은 속, 비병원성',cost:20},
-  {id:'n2',l:'근연종 N. aquaticus',d:'같은 속, 환경 세균',cost:20},
+  {id:'n1',l:'근연종 '+S.sc.nb[0],d:'같은 속. 서열이 가장 닮았다',cost:20},
+  {id:'n2',l:'근연종 '+S.sc.nb[1],d:'같은 속',cost:20},
   {id:'n3',l:'같은 증상을 내는 병원체 4종',d:'감별진단 대상',cost:40},
   {id:'n4',l:'검체 상재균 5종',d:'대장균, 장구균 등',cost:30},
   {id:'n5',l:'사람 게놈 DNA',d:'검체에 늘 섞여 있는 숙주 핵산',cost:10},
   {id:'n6',l:'계통이 먼 세균 5종',d:'고초균, 유산균 등',cost:25}
 ];
 add({id:'1-7',ch:1,title:'특이도 패널',sub:'잡을 것과 잡지 말 것',days:6,goal:'실제 균주로 포괄성과 배타성을 확인한다.',steps:[
-  say('seo','정렬로 본 건 데이터베이스에 있는 서열뿐이야. 이제 실제 균주로 확인한다.','포괄성은 표적 균주를 다양하게, 배타성은 **가장 틀리기 쉬운 것**을 넣어. 비표적은 일부러 고농도(10⁶ 카피)로 넣는다. 예산이 있으니 최대 8종.'),
-  {t:'multi',key:'panel',q:'패널에 넣을 것을 고른다.',max:8,min:3,best:['t1','t2','t3','t4','n1','n2','n3','n5'],worst:['t1','n6','n4'],items:PANEL,
+  say('seo','정렬로 본 건 데이터베이스에 있는 서열뿐이야. 이제 실제 균주로 확인한다.',S=>'포괄성은 표적 균주를 다양하게, 배타성은 **가장 틀리기 쉬운 것**을 넣어. 비표적은 일부러 고농도(10⁶ 카피)로 넣는다. 예산이 있으니 최대 '+D(S).panel+'종.'),
+  {t:'multi',key:'panel',q:'패널에 넣을 것을 고른다.',max:S=>D(S).panel,min:3,best:S=>D(S).panel>=8?['t1','t2','t3','t4','n1','n2','n3','n5']:['t1','t2','t3','t4','n1','n3','n5'],worst:['t1','n6','n4'],items:S=>R.shuffle(panel(S)),
     done:(sel,S,L,G)=>{
-      const A=S.assay,a=M.assay(A),bc=f1(M.ct(1e5*a.cpg,a.E)),has=k=>sel.indexOf(k)>=0,found=[],rows=[];
+      const A=S.assay,a=M.assay(A),bc=f1(M.ct(1e5*a.cpg,a.E)),has=k=>sel.indexOf(k)>=0,found=[],rows=[],K=gene(S).kind,PN=panel(S);
       const ok=t=>({t,c:'ok'}),bad=t=>({t,c:'bad'}),mid=t=>({t,c:'mid'});
       sel.forEach(id=>{
-        const it=PANEL.find(x=>x.id===id);let exp='검출',res=ok('검출 (Ct '+bc+')');
-        if(id==='t2'&&A.target==='gyrB'&&A.d.incl){res=mid('3주 중 1주 지연 (Ct +2.5)');found.push('incl');}
-        if(id==='t3'&&A.d.incl&&A.target!=='plasmid'){res=bad('2주 중 1주 미검출');found.push('incl');}
-        if(id==='t4'&&A.target==='plasmid'){res=bad('2주 모두 미검출');found.push('incl');}
+        const it=PN.find(x=>x.id===id);let exp='검출',res=ok('검출 (Ct '+bc+')');
+        if(id==='t2'&&K==='hk'&&A.d.incl){res=mid('3주 중 1주 지연 (Ct +2.5)');found.push('incl');}
+        if(id==='t3'&&A.d.incl&&K!=='plasmid'){res=bad('2주 중 1주 미검출');found.push('incl');}
+        if(id==='t4'&&K==='plasmid'){res=bad('2주 모두 미검출');found.push('incl');}
         if(id[0]==='n'){exp='미검출';res=ok('미검출');}
         if(id==='n1'&&a.xr){res=bad('양성 (Ct '+(a.xr===2?'27.4':'34.8')+')');found.push('xr');}
         if(id==='n2'&&a.xr===2){res=bad('양성 (Ct 31.2)');found.push('xr');}
@@ -294,11 +301,11 @@ add({id:'1-7',ch:1,title:'특이도 패널',sub:'잡을 것과 잡지 말 것',d
       return {g,html:P.table({title:'특이도 패널 결과',head:['시험 대상','기대','결과'],rows,rh:true}),out:(fs.length?'문제가 드러났다. ':'넣은 것은 전부 기대대로 나왔다. ')+(miss.length?'패널 구성은 아쉽다. '+miss.join(', ')+'.':'패널 구성도 빈틈이 없다.'),why:'배타성 패널은 통과하기 쉬운 것으로 채우면 의미가 없다. 서열이 가장 닮은 근연종, 같은 증상으로 함께 의심되는 병원체, 검체에 늘 있는 숙주 핵산이 먼저다.'};
     },cx:['panel','incl','excl']},
   {t:'choice',if:(S,L)=>L.found&&L.found.length>0,q:(S,L)=>'패널에서 '+L.found.map(k=>k==='xr'?'**근연종 교차반응**':'**일부 표적 균주 미검출**').join('과 ')+'이 확인됐다. 어떻게 할까?',hint:'특이도 문제는 서열에서 생겼어. 서열로 풀어야 해.',opts:[
-    {l:'타깃 구간을 옮겨 다시 설계하고, 문제가 난 균주로 재확인한다',d:'60만원, 9일',g:2,out:'구간을 옮겨 새로 설계했다. 문제가 났던 균주와 근연종으로 다시 돌렸고, 전부 기대대로 나왔다.',fx:(S,L,G)=>{G.spend(60,9);const A=S.assay;if(A.target==='plasmid'||A.target==='16S')A.target='nlxA';A.region='C';A.d.xr=0;A.d.incl=0;delete A.known.xr;delete A.known.incl;redesign(S,'primer');S.facts.spec.act='redesign';}},
+    {l:'타깃 구간을 옮겨 다시 설계하고, 문제가 난 균주로 재확인한다',d:'60만원, 9일',g:2,out:'구간을 옮겨 새로 설계했다. 문제가 났던 균주와 근연종으로 다시 돌렸고, 전부 기대대로 나왔다.',fx:(S,L,G)=>{G.spend(60,9);const A=S.assay,gg=S.sc.genes.find(x=>x.kind==='good');if(gene(S).kind!=='good'){A.target=gg.id;A.cpg=gg.cpg;}A.region=S.sc.wins.find(w=>w.role==='good').k;A.d.xr=0;A.d.incl=0;A.inc0=0;A.snp=0;delete A.known.xr;delete A.known.incl;redesign(S,'primer');S.facts.spec.act='redesign';}},
     {l:'어닐링 온도를 2°C 올려 근연종 신호를 누른다',if:(S,L)=>L.found.indexOf('xr')>=0,g:1,out:'근연종 신호가 뒤로 밀렸다. 표적의 Ct도 같이 늦어졌다. 서열이 닮은 한 조건이 흔들리면 다시 나온다.',fx:(S,L,G)=>{G.spend(15,1);S.assay.ta+=2;S.facts.spec.act='ta';}},
     {l:'사용설명서에 한계로 적고 진행한다',g:0,out:'문장은 정직하다. "근연종과 교차반응할 수 있음", "일부 균주는 검출되지 않을 수 있음". 그 문장을 읽고 이 키트를 살 검사실이 있을지는 다른 문제다.',fx:S=>{S.facts.spec.act='doc';L_doc(S);}}
   ],why:'특이도 문제는 조건으로 덮는 것이 아니라 서열로 푼다. 온도를 올리는 것은 임시방편이고, 한계 문구는 마지막 수단이다.'},
-  {t:'quiz',q:'배타성 시험에서 비표적 생물의 핵산을 고농도로 넣는 이유는?',opts:[{l:'약한 교차반응은 저농도에서 보이지 않기 때문',ok:true},{l:'고농도일수록 반응이 빨리 끝나기 때문'},{l:'저농도 핵산은 보관이 어렵기 때문'}],why:'프라이머가 조금 덜 맞는 서열은 느리게 증폭된다. 저농도에서는 40사이클 안에 안 뜨다가, 실제 검체처럼 균이 많으면 뜬다. 가장 불리한 조건으로 확인한다.'}
+  {t:'draw',tag:'1-7',n:[1,2,2]}
 ]});
 function L_doc(S){['xr','incl'].forEach(k=>{if(S.assay.d[k]&&S.assay.known[k])S.assay.doc[k]=1;});}
 
@@ -341,25 +348,27 @@ add({id:'1-8',ch:1,title:'정밀도와 방해물질',sub:'다른 날, 다른 손
   {t:'fn',run:(S,L)=>{S.facts.inh={act:L.inhAct,ic:L.icPlan===1};}},
   {t:'quiz',q:'환자 검체의 곡선이 양성대조보다 Ct가 4 늦고, 완만하게 누워 낮게 끝났다. 가장 먼저 의심할 것은?',
     plot:()=>P.amp({title:'양성대조와 환자 검체',series:[{ct:27,pl:1,color:C.ink},{ct:31,pl:0.42,s:3,color:C.red}],legend:[{label:'양성대조',color:C.ink},{label:'환자 검체',color:C.red}]}),
-    opts:[{l:'검체에 PCR 저해제가 남아 있다',ok:true},{l:'프라이머 다이머가 생겼다'},{l:'threshold가 너무 높다'}],why:'주형이 적을 뿐이라면 곡선은 뒤로 밀려도 모양과 높이는 같다. 기울기가 눕고 높이가 낮아졌다면 반응 자체가 눌린 것이다.'}
+    opts:[{l:'검체에 PCR 저해제가 남아 있다',ok:true},{l:'프라이머 다이머가 생겼다'},{l:'threshold가 너무 높다'}],why:'주형이 적을 뿐이라면 곡선은 뒤로 밀려도 모양과 높이는 같다. 기울기가 눕고 높이가 낮아졌다면 반응 자체가 눌린 것이다.'},
+  {t:'draw',tag:'1-8',n:[1,2,2]},
+  {t:'draw',tag:'read1',n:1,p:[0.4,0.7,1]}
 ]});
 
 /* ── 1-9 결재: 설계 검증 ── */
 const ord=(a,o)=>o.map(i=>a[i]);
 function obj(o){return {t:'obj',name:o.name,q:o.q,ev:o.ev,opts:ord([{l:o.cite,k:'cite'},{l:o.admit,k:'admit'},{l:o.bluff,k:'bluff'}],o.ord||[0,1,2]),win:o.win,part:o.part,lose:o.lose,blf:o.blf,lesson:o.lesson,cx:o.cx};}
 AQ.obj=obj;
-add({id:'1-9',ch:1,boss:'min',title:'설계 검증 결재',sub:'QA 민 팀장',goal:'60일 동안 쌓은 자료로 설계를 방어한다. 근거가 있으면 자료를 내고, 없으면 인정한다.',steps:(S)=>{
+add({id:'1-9',ch:1,boss:'min',title:'설계 검증 결재',sub:'QA 민 팀장',goal:'그동안 쌓은 자료로 설계를 방어한다. 근거가 있으면 자료를 내고, 없으면 인정한다.',steps:(S)=>{
   const f=S.facts,over=S.day-S.deadline;
   return [
     say('min','민 팀장이다. 한 일을 듣자. 나는 결과보다 **그 결과를 믿어도 되는 이유**를 묻는다.','근거가 있으면 자료를 내라. 없으면 없다고 해라. 없는 걸 있다고 하면 그게 제일 오래 걸린다.',over>0?'그리고 기한을 '+over+'일 넘겼군. 그 얘기는 끝나고 하지.':null),
     {t:'fn',run:(S,L)=>{if(over>0)L.sus=Math.min(120,L.sus+Math.min(15,over));}},
     obj({name:'타깃 선정 근거',q:'왜 이 유전자, 이 구간인가. 근연종과는 어떻게 구분하지?',ord:[0,1,2],
-      ev:S=>{const A=S.assay,l=A.target==='nlxA'&&A.region==='C'?2:A.region==='C'&&A.target==='gyrB'?1:0;return {lvl:l,text:'타깃 '+TN[A.target]+', 구간 '+A.region+'. 표적 5주와 근연종 2종의 정렬 자료.'};},
+      ev:S=>{const A=S.assay,k=gene(S).kind,r=win(S).role,l=k==='good'&&r==='good'?2:(r==='good'&&(k==='hk'||k==='homolog'))||(k==='good'&&(r==='weak5'||r==='end1'))?1:0;return {lvl:l,text:'타깃 '+gene(S).n+', 구간 '+A.region+'. 표적 5주와 근연종 2종의 정렬 자료.'};},
       cite:'정렬 자료를 낸다. 표적 균주에서 보존되고 근연종과는 3′ 끝이 다르다.',admit:'타깃 선정에 약점이 있다. 구간을 옮기는 재설계안을 낸다.',bluff:'감도가 잘 나오니 타깃은 문제없다고 답한다.',
       win:'"표적 전부에서 보존, 근연종과 3′ 불일치. 좋다."',part:'"설계가 까다로운 유전자를 골랐군. 변이 균주 자료를 더 봐야겠다."',lose:'"이 정렬을 보고도 여기를 골랐나. 근연종과 같은 서열이거나 표적끼리도 다른 자리잖아."',
       lesson:'타깃 선정의 근거는 정렬 자료다. 포괄성과 배타성을 서열 수준에서 먼저 보이고, 실험으로 확인한다.'}),
     obj({name:'NTC와 프라이머 다이머',q:'NTC는 깨끗한가. 프라이머 다이머는 확인했나?',ord:[1,0,2],
-      ev:S=>{const d=S.assay.d.dimer||S.assay.d.grun,hot=S.assay.ta>=62,l=!d?2:hot?1:0;return {lvl:l,text:!d?'SYBR 멜트 커브: 피크 하나, NTC 증폭 없음.':'SYBR 멜트 커브에서 곁 산물 확인. 조치: '+(hot?'어닐링 온도를 '+S.assay.ta+'°C로 올려 완화.':'없음.')};},
+      ev:S=>{const d=S.assay.d.dimer||S.assay.d.grun,hot=S.assay.ta>=S.assay.taOpt+2,l=!d?2:hot?1:0;return {lvl:l,text:!d?'SYBR 멜트 커브: 피크 하나, NTC 증폭 없음.':'SYBR 멜트 커브에서 곁 산물 확인. 조치: '+(hot?'어닐링 온도를 '+S.assay.ta+'°C로 올려 완화.':'없음.')};},
       cite:'멜트 커브와 NTC 결과를 낸다.',admit:'곁 산물이 남아 있다. 프라이머 교체 계획을 낸다.',bluff:'프로브 방식이라 다이머는 신호가 안 나니 상관없다고 답한다.',
       win:'"피크 하나, NTC 평평. 넘어가자."',part:'"온도로 눌렀다는 건 없앤 게 아니라는 뜻이지."',lose:'"신호가 안 보인다고 없는 게 아니야. LoD 근처에서 프라이머를 누가 먹는지 생각해 봤나?"',
       lesson:'프로브 방식에서도 프라이머는 SYBR과 멜트 커브로 먼저 검증한다. 다이머는 신호가 아니라 감도로 값을 치르게 한다.'}),
@@ -367,28 +376,30 @@ add({id:'1-9',ch:1,boss:'min',title:'설계 검증 결재',sub:'QA 민 팀장',g
       ev:S=>{const s=S.facts.std||{},l=s.pass&&s.pts>=5&&s.rep>=3?2:s.pass?1:0;return {lvl:l,text:(s.pts||0)+'포인트 × '+(s.rep||0)+'반복. 효율 '+((s.E||0)*100).toFixed(1)+'%, R² '+(s.r2||0).toFixed(3)+'.'+(S.perks.dpcr?' 표준물질은 디지털 PCR로 정량.':'')};},
       cite:'표준곡선과 기울기, 효율, R²를 낸다.',admit:'포인트나 반복이 부족했다. 보강 실험 계획을 낸다.',bluff:'곡선이 직선처럼 보이니 충분하다고 답한다.',
       win:'"5포인트 이상, 3반복, 효율과 R² 모두 기준 안. 됐다."',part:'"숫자는 기준 안인데, 이 점 몇 개로 그은 선을 믿으라는 건가."',lose:'"이건 기준 밖이야. 기준 밖의 숫자를 들고 통과를 기대했나."',
-      lesson:'효율 90~110%, R² 0.98 이상을 5개 이상 농도와 3반복으로 보인다. 숫자와 함께 그 숫자를 얻은 설계를 낸다.'}),
+      lesson:'효율과 R²가 기준 안이라는 것을 5개 이상 농도와 3반복으로 보인다. 숫자와 함께 그 숫자를 얻은 설계를 낸다.'}),
+    {t:'draw',tag:'boss1',n:[0,1,2],bq:1},
     obj({name:'LoD의 근거',q:'LoD는 몇 카피인가. 그 숫자를 어떻게 정했지?',ord:[2,0,1],
       ev:S=>{const l=S.facts.lod||{v:'?',n:0,hit:0,g:0};return {lvl:l.g,text:'선언값 '+l.v+' 카피/반응. 수준당 '+l.n+'반복, 그 농도의 양성률 '+Math.round(l.hit*100)+'%.'};},
       cite:'농도별 양성률 표를 낸다.',admit:'반복수가 부족했다. 20반복 확인시험을 약속한다.',bluff:'돌린 웰이 전부 양성이었으니 100%라고 답한다.',
       win:'"20반복 이상, 95% 이상. 값과 근거가 맞는다."',part:'"이 반복수로는 95%를 말하기에 얇다. 값이 틀렸다는 게 아니라 근거가 얇다는 거야."',lose:'"세 번 돌려 세 번 나왔다고 95%인가. 신뢰구간을 계산해 봤나."',
       lesson:'LoD는 값과 반복수를 함께 말한다. 20반복 중 19회 이상 양성이 흔한 기준이다.',cx:['ci']}),
-    obj({name:'근연종 교차반응',q:'근연종 *N. mitis*에서 증폭되지 않는다는 근거는?',ord:[0,1,2],
-      ev:S=>{const sp=S.facts.spec||{sel:[],found:[]},tested=sp.sel.indexOf('n1')>=0,found=sp.found.indexOf('xr')>=0,live=M.assay(S.assay).xr>0;
-        if(found)return sp.act==='redesign'?{lvl:2,text:'패널에서 교차반응을 확인하고 재설계. 재시험에서 N. mitis 10⁶ 카피 미검출.'}:{lvl:1,text:'N. mitis에서 교차반응 확인. 조치: '+(sp.act==='ta'?'어닐링 온도 상향.':'사용설명서에 한계로 기재.')};
-        if(live)return {lvl:0,text:'N. mitis는 패널에 넣지 않았다. 정렬 자료만 있다.',reveal:'민 팀장이 출력물 한 장을 내민다. "QA에서 N. mitis DNA로 미리 돌려 봤어. **Ct 27에서 떴다.**"'};
-        return tested?{lvl:2,text:'N. mitis DNA 10⁶ 카피에서 미검출.'}:{lvl:1,text:'N. mitis는 패널에 넣지 않았다. 정렬 자료만 있다.'};},
+    obj({name:'근연종 교차반응',q:S=>'근연종 *'+S.sc.nb[0]+'*에서 증폭되지 않는다는 근거는?',ord:[0,1,2],
+      ev:S=>{const sp=S.facts.spec||{sel:[],found:[]},tested=sp.sel.indexOf('n1')>=0,found=sp.found.indexOf('xr')>=0,live=M.assay(S.assay).xr>0,NB=S.sc.nb[0];
+        if(found)return sp.act==='redesign'?{lvl:2,text:'패널에서 교차반응을 확인하고 재설계. 재시험에서 '+NB+' 10⁶ 카피 미검출.'}:{lvl:1,text:NB+'에서 교차반응 확인. 조치: '+(sp.act==='ta'?'어닐링 온도 상향.':'사용설명서에 한계로 기재.')};
+        if(live)return {lvl:0,text:NB+'는 패널에 넣지 않았다. 정렬 자료만 있다.',reveal:'민 팀장이 출력물 한 장을 내민다. "QA에서 '+NB+' DNA로 미리 돌려 봤어. **증폭 곡선이 떴다.**"'};
+        return tested?{lvl:2,text:NB+' DNA 10⁶ 카피에서 미검출.'}:{lvl:1,text:NB+'는 패널에 넣지 않았다. 정렬 자료만 있다.'};},
       cite:'배타성 시험 결과를 낸다.',admit:'근연종 시험이 부족했다. 추가 시험을 약속한다.',bluff:'서열 정렬에서 다르니 실험은 필요 없다고 답한다.',
       win:'"가장 가까운 종을 고농도로 넣어 미검출. 이게 배타성 시험이지."',part:'"알고는 있군. 다만 이건 해결이 아니라 관리야."',lose:'"가장 틀리기 쉬운 문제를 시험에서 뺐군. 그 문제를 QA가 대신 풀었고."',
       lesson:'찾지 못한 문제는 사라지지 않는다. 결재에서, 아니면 출시 뒤에 남이 찾는다.'}),
     obj({name:'표적 균주의 다양성',q:'표적 균주는 전부 잡나. 유전형이 다른 균주, 플라스미드가 없는 균주는?',ord:[1,2,0],
       ev:S=>{const sp=S.facts.spec||{sel:[],found:[]},both=sp.sel.indexOf('t3')>=0&&sp.sel.indexOf('t4')>=0,found=sp.found.indexOf('incl')>=0,inc=S.assay.d.incl>0;
         if(found)return sp.act==='redesign'?{lvl:2,text:'패널에서 미검출 균주를 확인하고 재설계. 재시험에서 모두 검출.'}:{lvl:1,text:'일부 균주 미검출 확인. 조치: '+(sp.act==='doc'?'사용설명서에 한계로 기재.':'없음.')};
-        if(inc)return {lvl:0,text:'유전형이 다른 균주 일부는 패널에 넣지 않았다.',reveal:S.assay.target==='plasmid'?'"플라스미드가 없는 균주를 구해서 돌려 봤다. **안 뜨더군.**"':'"해외 분리주 하나를 구해서 돌려 봤다. **안 뜨더군.**"'};
+        if(inc)return {lvl:0,text:'유전형이 다른 균주 일부는 패널에 넣지 않았다.',reveal:gene(S).kind==='plasmid'?'"플라스미드가 없는 균주를 구해서 돌려 봤다. **안 뜨더군.**"':'"해외 분리주 하나를 구해서 돌려 봤다. **안 뜨더군.**"'};
         return both?{lvl:2,text:'해외 분리주와 플라스미드 결손 균주까지 모두 검출.'}:{lvl:1,text:'유전형이 다른 균주 일부는 패널에 넣지 않았다.'};},
       cite:'포괄성 시험 결과를 낸다.',admit:'균주 구성이 부족했다. 추가 균주로 시험하겠다고 한다.',bluff:'표준 균주에서 잘 나오니 다른 균주도 같을 것이라고 답한다.',
       win:'"계통이 다른 균주까지 넣었군. 포괄성은 됐다."',part:'"놓치는 균주가 있다는 걸 알고 있다는 것까지는 인정하지."',lose:'"표준 균주 하나로 종 전체를 말할 수는 없어."',
       lesson:'포괄성 패널은 지역과 유전형이 다른 균주로 짠다. 표준 균주는 그 종의 한 예일 뿐이다.'}),
+    {t:'draw',tag:'boss1',n:[0,1,2],bq:1},
     obj({name:'정밀도',q:'날짜가 바뀌고 사람이 바뀌어도 같은 값이 나오나?',ord:[2,1,0],
       ev:S=>{const p=S.facts.prec||{days:0,ops:0,lv:'1',g:0};return {lvl:p.g,text:p.days+'일 × 작업자 '+p.ops+'명 × '+(p.lv==='3'?'3개 농도 수준':'1개 농도 수준')+'.'};},
       cite:'정밀도 시험표를 낸다.',admit:'조건이 부족했다. 날짜와 작업자를 늘린 시험 계획을 낸다.',bluff:'내가 돌릴 때는 늘 같은 값이 나왔다고 답한다.',

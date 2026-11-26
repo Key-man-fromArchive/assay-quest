@@ -94,6 +94,7 @@ h3{font-size:12px;letter-spacing:.08em;color:var(--mute);font-weight:500;margin-
 .node .no{font-family:var(--mono);font-size:13px;color:var(--mute);border:1px solid var(--line);height:30px;display:flex;align-items:center;justify-content:center}
 .node .nt b{display:block;font-size:15px;line-height:1.3}
 .node .nt i{font-style:normal;font-size:12px;color:var(--mute)}
+.node .nt em{font-style:normal;font-size:10.5px;font-weight:700;background:var(--ok);color:#fff;padding:0 5px;border-radius:2px;margin-right:5px}
 .node.open{background:#f1f5fb}
 .node.open .no{background:var(--ink);color:#fff;border-color:var(--ink)}
 .node.lock{opacity:.5;cursor:default}.node.done{cursor:default}
@@ -132,6 +133,7 @@ h3{font-size:12px;letter-spacing:.08em;color:var(--mute);font-weight:500;margin-
 .exp h3{font-family:var(--display);font-weight:800;font-size:17px;color:var(--ink);letter-spacing:0;margin:0}
 .exp>p{font-size:13.5px}
 .tag{align-self:flex-start;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;background:var(--ink);color:#fff;padding:2px 7px}
+.tag.cls{background:var(--ok)}.tag.bq{background:var(--seal)}
 .opts{display:flex;flex-direction:column;gap:7px}
 .opt{border:1px solid var(--line);background:var(--sheet);padding:10px 11px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px;position:relative;border-radius:2px}
 .opt.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:#f1f5fb}
@@ -243,6 +245,8 @@ figcaption{font-size:12px;font-weight:600}
 .check{padding-left:22px;font-size:13.5px;display:flex;flex-direction:column;gap:4px}
 .end-h{font-size:40px}
 .end-rank{text-align:center;font-family:var(--display);font-weight:800;font-size:18px}
+.epi{border-left:3px solid var(--ink);padding:2px 0 2px 12px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.epi h3{margin:0}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.001ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -262,7 +266,9 @@ figcaption{font-size:12px;font-weight:600}
         <dl>
           <dt>1장</dt><dd>녹시박터 검출 키트 · 싱글플렉스 qPCR</dd>
           <dt>2장</dt><dd>열성 질환 4-플렉스 패널 · 멀티플렉스 RT-qPCR</dd>
-          <dt>분량</dt><dd><b id="cntStage">18</b>단계 · 돌발 사건 <b id="cntEvent">18</b>종 · 연구노트 <b id="cntCodex">58</b>항목</dd>
+          <dt>난이도</dt><dd>초급 · 중급 · 고급. 후보와 최적 조건은 시작할 때마다 달라진다</dd>
+          <dt>출신</dt><dd>넷. 전공 문제와 직무 과제가 서로 다르다</dd>
+          <dt>분량</dt><dd><b id="cntStage">20</b>단계 · 문제 <b id="cntBank">180</b>문항 · 돌발 사건 <b id="cntEvent">43</b>종 · 연구노트 <b id="cntCodex">92</b>항목</dd>
         </dl>
       </div>
       <p class="mute">병원체, 서열, 수치는 모두 가상이다. 실험 결과는 개념을 보여 주려고 단순화한 모델이 만든다.</p>
@@ -278,9 +284,11 @@ figcaption{font-size:12px;font-weight:600}
       <p class="eyebrow">입사 서류</p>
       <h2>어떤 신입인가</h2>
       <label class="field" for="inName">이름<input id="inName" type="text" maxlength="12" placeholder="신입" autocomplete="off"></label>
+      <h3>난이도</h3>
+      <div class="opts" id="diffList"></div>
       <h3>출신</h3>
       <div class="opts" id="clsList"></div>
-      <p class="mute">출신에 따라 능력치 하나가 1 높게 시작한다. 레벨이 오르면 어느 것이든 올릴 수 있다.</p>
+      <p class="mute">출신에 따라 능력치 하나가 1 높게 시작하고, 전공 문제와 직무 과제, 돌발 사건이 달라진다. 레벨이 오르면 능력치는 어느 것이든 올릴 수 있다.</p>
       <div class="foot">
         <button type="button" class="btn main" id="btnGo">입사한다</button>
         <button type="button" class="btn ghost" id="btnBack">뒤로</button>
@@ -321,9 +329,13 @@ figcaption{font-size:12px;font-weight:600}
 </div>
 <script src="js/sim.js"></script>
 <script src="js/data.js"></script>
+<script src="js/scenario.js"></script>
+<script src="js/bank.js"></script>
 <script src="js/ch1.js"></script>
 <script src="js/ch2.js"></script>
+<script src="js/jobs.js"></script>
 <script src="js/events.js"></script>
+<script src="js/story.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

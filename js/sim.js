@@ -27,19 +27,21 @@ const M=AQ.M={
     const den=n*sxx-sx*sx,slope=(n*sxy-sx*sy)/den,int=(sy-slope*sx)/n,r=(n*sxy-sx*sy)/Math.sqrt(den*(n*syy-sy*sy));
     return {slope,int,r2:r*r,E:M.eff(slope)};
   },
-  /* 1장 어세이의 현재 성질. A = S.assay, o = {ta, conc} 로 조건만 바꿔 볼 수 있다. */
+  /* 1장 어세이의 현재 성질. A = S.assay. o = {ta} 로 온도만 바꿔 보거나 {neutral:1} 로 프라이머 농도의 영향을 빼고 볼 수 있다.
+     최적 어닐링 온도(taOpt)와 Mg²⁺(mgOpt)는 시나리오가 정한다. */
   assay(A,o){
-    o=o||{};const d=A.d,ta=o.ta!=null?o.ta:A.ta,conc=o.conc!=null?o.conc:A.conc,mgOk=A.mg!=null&&A.mg>=3&&A.mg<=5;
-    const opt=d.tmgap?58:60;
+    o=o||{};const d=A.d,T0=A.taOpt||60,ta=o.ta!=null?o.ta:A.ta,under=o.neutral?0:(A.under||0),over=o.neutral?0:(A.over||0);
+    const mgO=A.mgOpt||4,mgOk=A.mg!=null&&A.mg===mgO,mgLow=A.mg!=null&&A.mg<=mgO-2;
+    const opt=T0-(d.tmgap?2:0);
     let E=0.985-(d.long?(A.ext?0.05:0.11):0)-(d.tmgap?0.05:0)-(d.grun?0.02:0)-(d.dimer>=2?0.02:0);
-    E-=Math.max(0,ta-(opt+1))*0.035; if(conc<=100)E-=0.06; if(mgOk)E+=0.01; if(A.mg!=null&&A.mg<3)E-=0.06;
+    E-=Math.max(0,ta-(opt+1))*0.035; if(under)E-=0.06; if(mgOk)E+=0.01; if(mgLow)E-=0.06;
     E=Math.max(0.62,Math.min(1.0,E));
-    let dimer=0; if(d.dimer){dimer=d.dimer+(conc>=900?1:0)-(conc<=100?1:0)-(ta>=62?1:0);dimer=Math.max(0,Math.min(2,dimer));}
-    let xr=0; if(d.xr){xr=d.xr-(ta>=62?1:0)+(ta<=56?1:0);xr=Math.max(0,Math.min(2,xr));}
-    const pl=(d.lowsig===1?0.45:d.lowsig===2?0.35:1)*(A.pboost&&d.lowsig?1.3:1)*(conc<=100?0.7:1)*(ta>=64?0.7:1)*(mgOk?1.06:1);
-    const cpg=A.target==='16S'?7:A.target==='plasmid'?12:1;
+    let dimer=0; if(d.dimer){dimer=d.dimer+(over?1:0)-(under?1:0)-(ta>=T0+2?1:0);dimer=Math.max(0,Math.min(2,dimer));}
+    let xr=0; if(d.xr){xr=d.xr-(ta>=T0+2?1:0)-(ta>=T0+6?1:0)+(ta<=T0-4?1:0);xr=Math.max(0,Math.min(2,xr));}
+    const pl=(d.lowsig===1?0.45:d.lowsig===2?0.35:1)*(A.pboost&&d.lowsig?1.3:1)*(under?0.7:1)*(ta>=T0+4?0.7:1)*(mgOk?1.06:1);
+    const cpg=A.cpg||1;
     const k=(dimer===1?0.7:dimer===2?0.45:1)*(d.lowsig===2?0.7:d.lowsig===1?0.85:1)*(E<0.9?0.8:1);
-    return {E,dimer,xr,pl,cpg,k,opt};
+    return {E,dimer,xr,pl,cpg,k,opt,T0};
   }
 };
 

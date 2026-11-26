@@ -18,7 +18,7 @@ const tn=id=>T.find(t=>t.id===id);
 
 /* ── 2-1 형광 채널 배정 ── */
 add({id:'2-1',ch:2,title:'형광 채널 배정',sub:'네 타깃, 네 가지 색',days:2,goal:'타깃마다 형광단을 정하고 장비 설정을 맞춘다.',steps:[
-  say('seo',S=>'반년이 지났다. 녹시박터 키트는 '+(S.flags.v1==='승인'?'잘 나가고 있어.':'보완을 마치고 나갔어.')+' 다음 과제는 **열성 질환 패널**이야. 루덴스 바이러스 A와 B, 녹시박터, 그리고 내부대조. 넷을 한 튜브에서 본다.','싱글에서 잘 되던 것이 섞으면 안 된다. 그게 멀티플렉스야. 첫 일은 **색 정하기**.'),
+  say('seo','루덴스 바이러스 A와 B, 녹시박터, 그리고 내부대조. 넷을 한 튜브에서 본다.','싱글에서 잘 되던 것이 섞으면 안 된다. 그게 멀티플렉스야. 첫 일은 **색 정하기**.'),
   say('seo','우리 장비는 채널이 넷이야. FAM, HEX, ROX, Cy5. 형광단이 내는 빛은 봉우리 하나로 끝나지 않고 긴 파장 쪽으로 꼬리가 길어. 그 꼬리가 옆 채널에 걸려.'),
   {t:'assign',key:'dyes',q:'타깃마다 형광단을 하나씩 배정한다.',uniq:true,
     pre:()=>P.spectra({title:'형광단의 방출 스펙트럼 (모양을 단순화한 그림)',dyes:[{name:'FAM',peak:520,w:17,color:C.FAM},{name:'HEX',peak:556,w:17,color:C.HEX},{name:'ROX',peak:608,w:18,color:C.ROX},{name:'Cy5',peak:668,w:18,color:C.CY5}],bands:[{lo:510,hi:534,color:C.FAM,label:'채널 1'},{lo:548,hi:572,color:C.HEX,label:'2'},{lo:600,hi:624,color:C.ROX,label:'3'},{lo:660,hi:690,color:C.CY5,label:'4'}],note:'세로 띠가 각 채널이 읽는 파장이다. 왼쪽 형광단의 꼬리가 오른쪽 채널에 걸린다. FAM이 가장 밝다.'}),
@@ -39,47 +39,61 @@ add({id:'2-1',ch:2,title:'형광 채널 배정',sub:'네 타깃, 네 가지 색'
     {l:'기준 형광을 "없음"으로 바꾸고 ROX가 없는 마스터믹스를 쓴다',g:2,out:'ROX 채널이 타깃을 위해 비워졌다. 이 장비는 기준 형광 없이도 웰 간 보정이 된다.',fx:S=>{S.multi.passive='none';S.multi.d.rox=0;}},
     {l:'설정은 그대로 두고, ROX가 든 마스터믹스에 ROX 프로브를 같이 쓴다',g:0,out:'기준 형광의 ROX와 프로브의 ROX가 같은 채널에서 겹친다. 어느 쪽 빛인지 장비는 구분하지 못한다.',fx:S=>{S.multi.passive='ROX';S.multi.d.rox=1;}}
   ],why:'기준 형광은 웰마다 다른 광학 편차를 나눠서 없애려고 넣는다. 그 색을 타깃에도 쓰면 나누는 값 자체가 증폭과 함께 변한다. 그 채널을 타깃에 쓰려면 기준 형광을 끈다.',cx:['passive']},
-  {t:'quiz',q:'ROX와 Cy5 프로브에 달 소광단으로 알맞은 것은?',opts:[{l:'BHQ-2',ok:true},{l:'BHQ-1'},{l:'TAMRA'},{l:'소광단 없이 쓴다'}],why:'소광단은 형광단이 내는 파장을 흡수해야 한다. BHQ-1은 FAM·HEX 쪽, BHQ-2는 ROX·Cy5 쪽 파장을 흡수한다. TAMRA는 스스로 형광을 내서 멀티플렉스에서는 채널 하나를 흐린다.',cx:['quencher']}
+  {t:'draw',tag:'2-1',n:[1,2,2]}
 ]});
 
-/* ── 2-2 올리고 상호작용 ── */
-const SETS={LVA:{A:0.99,B:0.97,C:0.93},LVB:{A:0.98,B:0.92,C:0.96},NXB:{A:null,B:0.97},IC:{A:0.98,B:0.97}};
-const HOT={'LVA:A:F|NXB:A:R':-9.4,'LVB:A:R|IC:A:F':-8.1,'LVA:B:R|LVB:A:F':-7.6,'LVA:C:F|IC:B:R':-7.2,'LVB:C:F|NXB:A:F':-6.4,'LVB:B:R|NXB:B:R':-8.8};
+/* ── 2-2 올리고 상호작용. 세트의 단독 효율과 서로 부딪치는 쌍은 시나리오가 정한다 ── */
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return ((h>>>0)%1000)/1000;};
 const OL=[];T.forEach(t=>{OL.push({t:t.id,o:'F'},{t:t.id,o:'R'});});
 const OLN=['A·F','A·R','B·F','B·R','N·F','N·R','I·F','I·R'];
 function pairV(S,sets,a,b){
-  const ka=a.t+':'+sets[a.t]+':'+a.o,kb=b.t+':'+sets[b.t]+':'+b.o;
-  if(HOT[ka+'|'+kb]!=null)return HOT[ka+'|'+kb];if(HOT[kb+'|'+ka]!=null)return HOT[kb+'|'+ka];
+  const ka=a.t+':'+sets[a.t]+':'+a.o,kb=b.t+':'+sets[b.t]+':'+b.o,k=ka<kb?ka+'|'+kb:kb+'|'+ka,h=S.sc.hot[k];
+  if(h!=null)return h;
   if(a.t==='NXB'&&b.t==='NXB'&&a.o!==b.o&&sets.NXB==='A'&&S.assay.d.dimer>0)return -8.6;
-  return -(1.6+hash(ka<kb?ka+kb:kb+ka)*3.2);
+  return -(1.6+hash(k)*3.2);
 }
 function matrix(S,sets){
   const v=OL.map(a=>OL.map(b=>pairV(S,sets,a,b))),hot=[];let worst=0;
   for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){if(v[i][j]<worst)worst=v[i][j];if(v[i][j]<=-7)hot.push({t:[OL[i].t,OL[j].t],v:v[i][j]});}
   return {v,worst,hot};
 }
-const setE=(S,t,sets)=>{const e=SETS[t][(sets||S.multi.sets)[t]];return e==null?M.assay(S.assay).E:e;};
-add({id:'2-2',ch:2,title:'올리고 상호작용',sub:'열두 개가 한 튜브에',days:1,goal:'프라이머끼리 붙지 않는 세트 조합을 찾는다.',steps:[
-  say('seo','타깃마다 프라이머 둘에 프로브 하나. 넷이면 올리고가 열두 개야. 각자는 깨끗해도 **서로 만나면** 얘기가 달라져.','설계팀이 타깃마다 후보 세트를 몇 개씩 뽑아 놨어. A가 단독 성능은 제일 좋아. 그런데 A끼리 조합하면 어떨지는 계산해 봐야 알지.'),
-  {t:'quiz',q:'프라이머 8개와 프로브 4개, 올리고 12개를 한 튜브에 넣는다. 자기 자신과의 조합까지 치면 따져 볼 쌍은 몇 개일까?',opts:[{l:'78쌍',ok:true},{l:'12쌍'},{l:'24쌍'},{l:'144쌍'}],why:'올리고 n개에서 n(n+1)/2쌍이다. 12 × 13 ÷ 2 = 78. 타깃을 하나 더하면 올리고 15개, 120쌍이 된다. 그래서 주문 전에 계산으로 먼저 훑는다.',cx:['xdimer']},
-  {t:'exp',key:'sets',title:'올리고 상호작용 계산',desc:'타깃마다 세트를 골라 조합하고, 프라이머 3′ 끝끼리 붙는 세기(ΔG, kcal/mol)를 계산한다. 더 음수일수록 강하게 붙는다. 이 과제의 기준은 −7보다 약할 것. 세트를 바꾸면 한 타깃당 30만원과 주문 6일이 든다.',runLabel:'계산 실행',accept:'이 조합으로 확정',max:6,best:{LVA:'B',LVB:'C',NXB:'A',IC:'B'},worst:{LVA:'A',LVB:'A',NXB:'A',IC:'A'},
-    ctl:[{id:'LVA',l:'루덴스 A',o:[['A','A'],['B','B'],['C','C']],d:'A'},{id:'LVB',l:'루덴스 B',o:[['A','A'],['B','B'],['C','C']],d:'A'},{id:'NXB',l:'녹시박터',o:[['A','A · 1장 그대로'],['B','B · 새 설계 (재검증 +8일)']],d:'A',col:1},{id:'IC',l:'내부대조',o:[['A','A'],['B','B']],d:'A'}],
-    cost:()=>[0,0],
-    run:(p,S)=>{
-      const m=matrix(S,p);
-      return {html:P.heat({title:'프라이머 3′ 끝 상호작용 ΔG',rows:OLN,cols:OLN,vals:m.v,lo:-4,hi:-10,fmt:v=>v.toFixed(1),note:'A 루덴스 A, B 루덴스 B, N 녹시박터, I 내부대조. F 정방향, R 역방향.'})+P.table({title:'이 조합의 요약',head:['가장 강한 결합','기준 초과','단독 효율 A · B · N · I'],rows:[[{t:m.worst.toFixed(1),c:m.worst<=-7?'bad':'ok'},{t:m.hot.length+'쌍',c:m.hot.length?'bad':'ok'},T.map(t=>Math.round(setE(S,t.id,p)*100)+'%').join(' · ')]]}),data:{worst:m.worst,hot:m.hot.length}};
-    },
-    done:(res,p,S,L,G)=>{
-      const m=S.multi,ch=T.filter(t=>p[t.id]!=='A').length,w=res.data.worst;
-      G.spend(ch*30,(ch?6:0)+(p.NXB==='B'?8:0));m.sets=Object.assign({},p);m.d.xd=w<=-9?2:w<=-7?1:0;if(m.d.xd)G.knowM('xd');
-      if(p.NXB==='B'){AQ.redesign(S,'both');const A=S.assay;A.d.xr=0;A.d.incl=0;A.target='nlxA';A.region='C';A.known={};S.flags.nxbNew=1;}
-      const low=p.LVB==='B'||p.LVA==='C',g=w>-7?(low?1:2):0;S.facts.sets={worst:w,ch};
-      return {g,out:g===2?'가장 강한 결합이 '+w.toFixed(1)+'. 기준 안이고, 고른 세트들의 단독 효율도 좋다.':g===1?'상호작용은 기준 안으로 들어왔다. 그 대가로 단독 효율이 낮은 세트를 하나 썼다.':'기준을 넘는 쌍('+w.toFixed(1)+')을 안고 간다. 그 두 타깃은 서로의 프라이머를 붙잡는다.',why:'단독 성능이 가장 좋은 세트끼리 모은다고 가장 좋은 멀티플렉스가 되지 않는다. 한 쌍의 강한 결합이 두 타깃의 감도를 함께 깎는다. 조금 덜 좋은 세트로 바꿔 전체를 살린다.'};
-    }}
-]});
+const setE=(S,t,sets)=>{const e=S.sc.setE[t][(sets||S.multi.sets)[t]];return e==null?M.assay(S.assay).E:e;};
+const sumE=(S,c)=>['LVA','LVB','IC'].reduce((x,t)=>x+S.sc.setE[t][c[t]],0);
+/* 기준 안에 드는 조합 가운데 단독 효율의 합이 가장 큰 것. 녹시박터는 되도록 1장 그대로 둔다 */
+function bestSets(S){
+  const ns=S.sc.nset;let all=[{}];
+  Object.keys(ns).forEach(t=>{const nx=[];all.forEach(c=>{for(let i=0;i<ns[t];i++){const d=Object.assign({},c);d[t]='ABC'[i];nx.push(d);}});all=nx;});
+  const sc=all.map(c=>({c,w:matrix(S,c).worst,e:sumE(S,c)})),ok=sc.filter(x=>x.w>-7),okA=ok.filter(x=>x.c.NXB==='A');
+  if(okA.length)return okA.sort((a,b)=>b.e-a.e)[0];
+  if(ok.length)return ok.sort((a,b)=>b.e-a.e)[0];
+  return sc.sort((a,b)=>b.w-a.w)[0];
+}
+AQ.bestSets=bestSets;
+add({id:'2-2',ch:2,title:'올리고 상호작용',sub:'열두 개가 한 튜브에',days:1,goal:'프라이머끼리 붙지 않는 세트 조합을 찾는다.',steps:S=>{
+  const sc=S.sc,so=t=>'ABC'.slice(0,sc.nset[t]).split('').map(k=>[k,k+' · '+Math.round(sc.setE[t][k]*100)+'%']);
+  return [
+    say('seo','타깃마다 프라이머 둘에 프로브 하나. 넷이면 올리고가 열두 개야. 각자는 깨끗해도 **서로 만나면** 얘기가 달라져.','설계팀이 타깃마다 후보 세트를 몇 개씩 뽑아 놨어. 세트 이름 옆 숫자가 단독 효율이야. 단독으로 제일 좋은 것끼리 먼저 골라 놨는데, 그 조합이 서로 어떨지는 계산해 봐야 알지.'),
+    {t:'draw',tag:'2-2g',n:1},
+    {t:'exp',key:'sets',title:'올리고 상호작용 계산',desc:'타깃마다 세트를 골라 조합하고, 프라이머 3′ 끝끼리 붙는 세기(ΔG, kcal/mol)를 계산한다. 더 음수일수록 강하게 붙는다. 이 과제의 기준은 −7보다 약할 것. 계산은 몇 번이든 무료다. 확정하면 세트 주문에 90만원과 6일이 든다. 녹시박터를 새 설계(B)로 바꾸면 30만원과 재검증 8일이 더 든다.',runLabel:'계산 실행',accept:'이 조합으로 확정',max:8,best:S=>bestSets(S).c,worst:()=>sc.top,
+      ctl:[{id:'LVA',l:'루덴스 A',o:so('LVA'),d:sc.top.LVA},{id:'LVB',l:'루덴스 B',o:so('LVB'),d:sc.top.LVB},{id:'NXB',l:'녹시박터',o:[['A','A · 1장 그대로'],['B','B · 새 설계 (재검증 +8일)']],d:'A',col:1},{id:'IC',l:'내부대조',o:so('IC'),d:sc.top.IC}],
+      cost:()=>[0,0],
+      run:(p,S)=>{
+        const m=matrix(S,p);
+        return {html:P.heat({title:'프라이머 3′ 끝 상호작용 ΔG',rows:OLN,cols:OLN,vals:m.v,lo:-4,hi:-10,fmt:v=>v.toFixed(1),note:'A 루덴스 A, B 루덴스 B, N 녹시박터, I 내부대조. F 정방향, R 역방향.'})+P.table({title:'이 조합의 요약',head:['가장 강한 결합','기준 초과','단독 효율 A · B · N · I'],rows:[[{t:m.worst.toFixed(1),c:m.worst<=-7?'bad':'ok'},{t:m.hot.length+'쌍',c:m.hot.length?'bad':'ok'},T.map(t=>Math.round(setE(S,t.id,p)*100)+'%').join(' · ')]]}),data:{worst:m.worst,hot:m.hot.length}};
+      },
+      done:(res,p,S,L,G)=>{
+        const m=S.multi,w=res.data.worst,b=bestSets(S),low=sumE(S,p)<b.e-0.011;
+        G.spend(90+(p.NXB==='B'?30:0),6+(p.NXB==='B'?8:0));m.sets=Object.assign({},p);m.d.xd=w<=-9?2:w<=-7?1:0;if(m.d.xd)G.knowM('xd');
+        if(p.NXB==='B'){AQ.redesign(S,'both');const A=S.assay,gg=S.sc.genes.find(x=>x.kind==='good');A.d.xr=0;A.d.incl=0;A.inc0=0;A.snp=0;A.target=gg.id;A.cpg=gg.cpg;A.region=S.sc.wins.find(x=>x.role==='good').k;A.known={};S.flags.nxbNew=1;}
+        const g=w>-7?(low?1:2):0;S.facts.sets={worst:w};
+        return {g,out:g===2?'가장 강한 결합이 '+w.toFixed(1)+'. 기준 안이고, 기준 안에 드는 조합 가운데 단독 효율도 가장 좋다.':g===1?'상호작용은 기준 안으로 들어왔다. 다만 효율을 덜 내주고도 기준 안에 드는 조합이 있었다.':'기준을 넘는 쌍('+w.toFixed(1)+')을 안고 간다. 그 두 타깃은 서로의 프라이머를 붙잡는다.',why:'단독 성능이 가장 좋은 세트끼리 모은다고 가장 좋은 멀티플렉스가 되지 않는다. 한 쌍의 강한 결합이 두 타깃의 감도를 함께 깎는다. 조금 덜 좋은 세트로 바꿔 전체를 살리되, 내주는 효율은 가장 적게 한다.'};
+      }},
+    {t:'draw',tag:'2-2',n:[1,2,2]}
+  ];
+}});
 
-/* ── 2-3 역전사 조건 ── */
+/* ── 2-3 역전사 조건. 알맞은 온도와 시간은 시나리오가 정한다 ── */
+const rtPen=(S,t,m)=>{const d=t-S.sc.rtT;return (d===0?0:d===-5?0.8:d<-5?1.5:0.35)+(m<S.sc.rtM?0.6:0);};
 add({id:'2-3',ch:2,title:'역전사 조건',sub:'RNA 타깃을 위한 한 단계',days:1,goal:'역전사 방식과 대조, 온도와 시간을 정한다.',steps:[
   say('seo','루덴스 바이러스는 RNA 바이러스야. PCR 전에 RNA를 cDNA로 바꾸는 **역전사** 단계가 필요해.','녹시박터는 DNA라 역전사 없이도 증폭돼. 한 튜브에 RNA 타깃과 DNA 타깃이 같이 있는 셈이야.'),
   {t:'choice',key:'rtMode',q:'역전사와 PCR을 어떻게 구성할까?',hint:'진단 키트를 쓰는 사람은 뚜껑을 여는 횟수가 적을수록 좋아.',opts:[
@@ -87,19 +101,19 @@ add({id:'2-3',ch:2,title:'역전사 조건',sub:'RNA 타깃을 위한 한 단계
     {l:'투스텝: 역전사를 따로 하고 cDNA를 옮겨 PCR',v:'two',g:1,out:'cDNA를 남겨 여러 실험에 쓸 수 있어 연구에는 좋다. 키트로는 단계가 하나 늘고, 튜브를 여는 순간마다 오염과 손실의 틈이 생긴다.'}
   ],why:'원스텝은 닫힌 튜브로 끝나서 진단에 맞고, 투스텝은 cDNA를 여러 타깃에 나눠 쓸 수 있어 연구에 맞다. 원스텝에서는 유전자 특이 프라이머로 역전사한다.',cx:['onestep']},
   {t:'quiz',q:'루덴스 A 양성대조(RNA)를 돌리는데, 역전사효소를 뺀 대조 웰(no-RT)에서도 Ct 31에 신호가 떴다. 무슨 뜻일까?',opts:[{l:'시료나 시약에 루덴스 A의 DNA(플라스미드나 증폭 산물)가 섞여 있다',ok:true},{l:'RNA가 열에 강해서 역전사 없이도 증폭됐다'},{l:'역전사효소가 없어도 중합효소가 RNA를 주형으로 쓴다'}],why:'이 반응의 DNA 중합효소는 RNA를 주형으로 쓰지 못한다. 역전사 없이 뜬 신호는 DNA에서 온 것이다. 양성대조를 만들 때 쓴 플라스미드나 이전 실험의 증폭 산물이 가장 흔한 범인이다.',after:(ok,S)=>{S.facts.nort=ok;},cx:['nort']},
-  say('seo','역전사 온도와 시간도 잡자. 이 효소의 권장 범위는 45~55°C야. RNA는 접힌 구조가 많아서 온도가 낮으면 프라이머가 못 들어가고, 너무 높으면 효소가 버티지 못해.'),
+  say('seo','역전사 온도와 시간도 잡자. 이 효소의 권장 범위는 45~55°C야. RNA는 접힌 구조가 많아서 온도가 낮으면 프라이머가 못 들어가고, 너무 높으면 효소가 버티지 못해. 어디가 맞는지는 타깃마다 달라.'),
   {t:'exp',key:'rt',title:'역전사 조건 매트릭스',desc:'루덴스 A RNA 10³ 카피. 온도 셋, 시간 셋.',once:true,cost:()=>[25,1],
-    run:()=>{
-      const ts=[45,50,55],ms=[5,10,20],tp={45:0.8,50:0,55:0.3},mp={5:0.6,10:0,20:-0.05};
-      return {html:P.heat({title:'역전사 조건별 Ct · 세로 온도, 가로 시간',rows:ts.map(t=>t+'°C'),cols:ms.map(m=>m+'분'),vals:ts.map(t=>ms.map(m=>27+tp[t]+mp[m]+R.n(0,0.04))),lo:26.9,hi:28.5,fmt:v=>f1(v)}),data:{}};
+    run:(p,S)=>{
+      const ts=[45,50,55],ms=[5,10,20];
+      return {html:P.heat({title:'역전사 조건별 Ct · 세로 온도, 가로 시간',rows:ts.map(t=>t+'°C'),cols:ms.map(m=>m+'분'),vals:ts.map(t=>ms.map(m=>27+rtPen(S,t,m)+R.n(0,0.015))),lo:26.9,hi:28.7,fmt:v=>f1(v)}),data:{}};
     }},
-  {t:'choice',key:'rtCond',q:'역전사 조건을 정한다.',opts:[
-    {l:'45°C · 20분',g:0,out:'Ct가 0.8 늦다. 낮은 온도에서 RNA의 접힌 구조가 풀리지 않았다. 시간을 늘려도 못 들어간 자리는 그대로다.'},
-    {l:'50°C · 10분',g:2,out:'Ct가 가장 이른 조건 가운데 가장 짧다.'},
-    {l:'50°C · 20분',g:1,out:'Ct는 10분과 같다. 런마다 10분을 더 쓰는 조건이다. 하루 여러 번 돌리는 검사실에서는 그 10분이 쌓인다.'},
-    {l:'55°C · 5분',g:0,out:'온도가 높아 효소가 약해지는데 시간까지 짧다. Ct가 0.9 늦다.'}
-  ],why:'역전사 조건도 구배로 정한다. 같은 Ct라면 짧은 쪽이 좋다. 효소마다 권장 범위가 다르니 그 범위 안에서 타깃별로 확인한다.',cx:['rna']},
-  {t:'fn',run:(S,L)=>{S.facts.rt={mode:L.rtMode};}}
+  {t:'assign',key:'rtCond',q:'역전사 조건을 정한다. 같은 Ct라면 짧은 쪽이 좋다.',rows:[{id:'t',l:'온도',opts:[[45,'45°C'],[50,'50°C'],[55,'55°C']]},{id:'m',l:'시간',opts:[[5,'5분'],[10,'10분'],[20,'20분']]}],opts:[],best:S=>({t:S.sc.rtT,m:S.sc.rtM}),worst:()=>({t:45,m:5}),
+    done:(m,S)=>{
+      const sc=S.sc,pen=rtPen(S,m.t,m.m),g=m.t===sc.rtT?(m.m===sc.rtM?2:m.m>sc.rtM?1:0):0;
+      return {g,out:g===2?'Ct가 가장 이른 조건 가운데 가장 짧다.':g===1?'Ct는 가장 이른 조건과 같다. 런마다 '+(m.m-sc.rtM)+'분을 더 쓰는 조건이다. 하루 여러 번 돌리는 검사실에서는 그 시간이 쌓인다.':m.t<sc.rtT?'Ct가 '+f1(pen)+' 늦다. 낮은 온도에서 RNA의 접힌 구조가 풀리지 않았다. 시간을 늘려도 못 들어간 자리는 그대로다.':m.t>sc.rtT?'Ct가 '+f1(pen)+' 늦다. 온도가 높아 효소가 약해졌다.':'온도는 맞다. 시간이 모자라 역전사가 다 끝나지 않았다. Ct가 '+f1(pen)+' 늦다.',why:'역전사 조건도 구배로 정한다. 같은 Ct라면 짧은 쪽이 좋다. 효소마다 권장 범위가 다르니 그 범위 안에서 타깃별로 확인한다.'};
+    },cx:['rna']},
+  {t:'fn',run:(S,L)=>{S.facts.rt={mode:L.rtMode};}},
+  {t:'draw',tag:'2-3',n:[1,2,2]}
 ]});
 
 /* ── 2-4 싱글 대 멀티 ── */
@@ -132,54 +146,59 @@ add({id:'2-4',ch:2,title:'싱글 대 멀티',sub:'섞어도 같은가',days:1,go
       return {g,out:g===2?'네 타깃 모두 차이 1.0 안이다. 섞어도 같다고 말할 수 있다.':'차이가 가장 큰 타깃이 +'+f1(mx)+'이다. 그 타깃은 섞으면서 감도를 잃었다.',why:'멀티플렉스에서 Ct가 밀리는 이유는 둘이다. 올리고끼리 붙어 서로 방해하거나, 여러 타깃이 효소와 dNTP를 나눠 써서 모자라거나. 앞의 것은 서열로, 뒤의 것은 조성(전용 마스터믹스, 프라이머 농도)으로 푼다.'};
     },cx:['svm']},
   {t:'choice',if:(S,L)=>L.svmBad,q:'ΔCt가 1.0을 넘는 타깃이 남았다. 어떻게 할까?',hint:'모든 타깃이 같이 밀렸는지, 몇 타깃만 밀렸는지에 따라 원인이 달라.',opts:[
-    {l:'간섭이 큰 프라이머 세트를 바꾸고 농도를 낮춰 다시 확인한다',d:'45만원, 7일',g:2,out:'세트를 바꾸고 농도를 낮춰 다시 돌렸다. 네 타깃 모두 차이 1.0 안으로 들어왔다.',fx:(S,L,G)=>{G.spend(45,7);const m=S.multi;m.sets.LVA='B';m.sets.LVB='C';m.sets.IC='B';m.d.xd=matrix(S,m.sets).worst<=-7?1:0;m.pc='200';S.facts.svm={mx:0.8,g:2};}},
+    {l:'간섭이 큰 프라이머 세트를 바꾸고 농도를 낮춰 다시 확인한다',d:'45만원, 7일',g:2,out:'세트를 바꾸고 농도를 낮춰 다시 돌렸다. 네 타깃 모두 차이 1.0 안으로 들어왔다.',fx:(S,L,G)=>{G.spend(45,7);const m=S.multi,b=bestSets(S).c;m.sets=Object.assign({},b,{NXB:m.sets.NXB==='B'?'B':b.NXB});if(m.sets.NXB==='B'&&!S.flags.nxbNew){AQ.redesign(S,'primer');S.flags.nxbNew=1;}const w=matrix(S,m.sets).worst;m.d.xd=w<=-9?2:w<=-7?1:0;S.facts.sets={worst:w};m.pc='200';S.facts.svm={mx:0.8,g:2};}},
     {l:'사이클 수를 45로 늘려 늦게라도 뜨게 한다',g:1,out:'늦게라도 뜨기는 한다. 늘린 사이클만큼 후반의 비특이 신호도 양성 구간에 들어온다.'},
     {l:'허용 기준을 ΔCt 2.0으로 넓힌다',g:0,out:'기준을 결과에 맞췄다. 2 Ct는 감도 4배 차이다.',fx:(S,L,G)=>{G.trust(-5);}}
   ],why:'기준은 결과를 보기 전에 정하고, 결과가 기준에 못 미치면 어세이를 고친다. 순서가 바뀌면 검증이 아니다.'},
-  {t:'quiz',q:'ΔCt 그래프에서 한 타깃만 +2.1이고 나머지 셋은 +0.3이다. 가장 먼저 볼 것은?',opts:[{l:'그 타깃의 프라이머가 다른 올리고와 붙는지',ok:true},{l:'마스터믹스의 효소와 dNTP가 전체적으로 모자란지'},{l:'장비의 그 채널이 고장났는지'}],why:'시약이 모자라면 모든 타깃이 함께 밀린다. 한 타깃만 밀리면 그 타깃의 올리고가 특정 상대와 엮인 것이다.'}
+  {t:'draw',tag:'2-4',n:[1,2,2]}
 ]});
 
 /* ── 2-5 크로스토크 ── */
-const XT0=[[100,8.6,0.3,0.1],[1.1,100,3.9,0.1],[0.1,0.8,100,2.1],[0.1,0.1,0.4,100]];
 const GM=15+1.7*Math.log(1/0.04-1);
 add({id:'2-5',ch:2,title:'크로스토크',sub:'옆 채널의 그림자',days:1,goal:'채널 간 번짐을 재고 보정한다.',steps:[
   say('seo','색을 정할 때 본 그 꼬리, 이제 실제로 얼마나 넘어가는지 재 보자.','형광단 하나만 든 고농도 양성 웰을 네 채널로 다 읽어. 자기 채널이 아닌 곳에 숫자가 찍히면 그게 번진 양이야.'),
   {t:'exp',key:'xt',title:'크로스토크 측정',desc:'표의 세로는 웰에 넣은 형광, 가로는 읽은 채널이다. 대각선 밖의 숫자가 번짐이다.',max:2,best:{cal:'y'},worst:{cal:'n'},
     ctl:[{id:'cal',l:'색 보정',o:[['n','보정 없이 측정'],['y','단일 형광 보정 플레이트부터 (+25만원, 1일)']],col:1}],cost:p=>[20+(p.cal==='y'?25:0),1+(p.cal==='y'?1:0)],
     run:(p,S,L,G)=>{
-      const cal=p.cal==='y',ch=['FAM','HEX','ROX','Cy5'],v=XT0.map((r,i)=>r.map((x,j)=>i===j?100:cal?Math.min(0.3,x*0.04):x));
+      const cal=p.cal==='y',ch=['FAM','HEX','ROX','Cy5'],v=S.sc.xt.map((r,i)=>r.map((x,j)=>i===j?100:cal?Math.min(0.3,x*0.04):x)),fh=S.sc.xt[0][1];
       if(!cal)G.knowM('xt');
-      return {html:P.heat({title:'넣은 형광(세로)이 각 채널(가로)에서 읽힌 비율 %',rows:ch,cols:ch,vals:v,lo:0,hi:9,diag:1,fmt:x=>x>=100?'100':x.toFixed(1)})+P.amp({title:'HEX 채널 확대 · FAM 타깃만 든 고농도 검체',series:[cal?{ct:null,color:C.HEX}:{ct:15,mid:GM,pl:0.086,color:C.HEX}],thr:0.04,ymax:0.3,legend:[{label:'HEX 채널 신호',color:C.HEX}],note:cal?'보정 뒤에는 HEX 채널이 평평하다.':'이 검체에는 HEX 타깃이 없다. 그런데 HEX 채널이 threshold를 넘었다.'}),data:{cal}};
+      return {html:P.heat({title:'넣은 형광(세로)이 각 채널(가로)에서 읽힌 비율 %',rows:ch,cols:ch,vals:v,lo:0,hi:11,diag:1,fmt:x=>x>=100?'100':x.toFixed(1)})+P.amp({title:'HEX 채널 확대 · FAM 타깃만 든 고농도 검체',series:[cal?{ct:null,color:C.HEX}:{ct:15,mid:GM,pl:fh/100,color:C.HEX}],thr:0.04,ymax:0.3,legend:[{label:'HEX 채널 신호',color:C.HEX}],note:cal?'보정 뒤에는 HEX 채널이 평평하다.':'이 검체에는 HEX 타깃이 없다. 그런데 HEX 채널이 threshold를 넘었다.'}),data:{cal}};
     },
     done:(res,p,S)=>{
       const m=S.multi;m.comp=res.data.cal;if(m.comp)m.d.xt=0;S.facts.xt={comp:m.comp};
-      return {g:m.comp?2:0,out:m.comp?'단일 형광 표준으로 채널마다 번지는 비율을 재고, 장비가 그만큼을 빼도록 했다. 대각선 밖이 전부 0.5% 아래다.':'FAM의 8.6%가 HEX에서 읽힌다. FAM 타깃이 강한 검체에서는 HEX 타깃이 없어도 HEX가 양성으로 나온다.',why:'번짐은 형광단과 필터가 정하는 고정 비율이다. 단일 형광 표준으로 그 비율을 재면 장비가 신호에서 빼 준다. 이것이 색 보정이다. 형광단이나 장비를 바꾸면 다시 잰다.'};
+      return {g:m.comp?2:0,out:m.comp?'단일 형광 표준으로 채널마다 번지는 비율을 재고, 장비가 그만큼을 빼도록 했다. 대각선 밖이 전부 0.5% 아래다.':'FAM의 '+S.sc.xt[0][1]+'%가 HEX에서 읽힌다. FAM 타깃이 강한 검체에서는 HEX 타깃이 없어도 HEX가 양성으로 나온다.',why:'번짐은 형광단과 필터가 정하는 고정 비율이다. 단일 형광 표준으로 그 비율을 재면 장비가 신호에서 빼 준다. 이것이 색 보정이다. 형광단이나 장비를 바꾸면 다시 잰다.'};
     },cx:['xtalk']},
   {t:'quiz',q:'FAM 채널에 Ct 15의 강한 곡선이 있다. 같은 웰의 HEX 채널에도 낮은 곡선이 있는데, 올라오는 시점과 모양이 FAM과 똑같고 높이만 10분의 1이다. 이 HEX 신호는?',
     plot:()=>P.amp({title:'한 웰의 두 채널',series:[{ct:15,mid:GM,pl:1,color:C.FAM},{ct:15,mid:GM,pl:0.1,color:C.HEX}],thr:0.04,legend:[{label:'FAM 채널',color:C.FAM},{label:'HEX 채널',color:C.HEX}]}),
     opts:[{l:'FAM 형광이 HEX 채널로 번진 것',ok:true},{l:'HEX 타깃의 저농도 양성'},{l:'HEX 프로브가 분해된 것'}],why:'진짜 저농도 양성은 강한 타깃과 무관하게 훨씬 늦은 사이클에서 제 모양으로 올라온다. 강한 채널과 같은 시점에 같은 모양으로 올라오는 낮은 곡선은 그 채널의 그림자다. 타깃 하나만 든 대조로 확인한다.'},
-  {t:'quiz',q:'색 보정 대신 HEX 채널의 threshold를 번짐보다 높게 올리면 어떻게 될까?',opts:[{l:'HEX 타깃의 진짜 저농도 양성도 threshold를 못 넘어 놓친다',ok:true},{l:'문제가 깔끔하게 해결된다'},{l:'FAM 채널의 감도가 떨어진다'}],why:'번짐의 크기는 옆 채널 신호의 세기에 비례한다. 가장 강한 번짐에 맞춰 threshold를 올리면 약한 진짜 신호가 그 아래에 묻힌다. 번짐은 신호에서 빼야 한다.'}
+  {t:'draw',tag:'2-5',n:[1,2,2]}
 ]});
 
-/* ── 2-6 경쟁 ── */
-add({id:'2-6',ch:2,title:'타깃 간 경쟁',sub:'강한 놈이 다 먹는다',days:1,goal:'동시감염 검체에서 저농도 타깃이 살아남게 한다.',steps:[
-  say('seo','환자가 두 가지에 같이 걸려 올 때가 있어. 한쪽은 균이 넘치고 한쪽은 겨우 있는 경우.','넘치는 쪽이 먼저 증폭되면서 효소와 dNTP를 다 써 버려. 뒤늦게 올라오려던 쪽은 먹을 게 없지.'),
-  {t:'exp',key:'cmp',title:'동시감염 시험',desc:'한 검체에 녹시박터 10⁷ 카피와 루덴스 A 10² 카피가 함께 있다. 회색 점선은 루덴스 A만 있을 때의 곡선이다.',max:3,best:{pl:150,enz:'1'},worst:{pl:400,enz:'1'},
-    ctl:[{id:'pl',l:'녹시박터 프라이머 농도',o:[[400,'400 nM'],[150,'150 nM'],[75,'75 nM']],d:400},{id:'enz',l:'효소량',o:[['1','1×'],['1.5','1.5× (원가 상승)']],d:'1'}],cost:()=>[30,1],
-    run:(p,S,L,G)=>{
-      const m=S.multi;let dl={400:3.4,150:1.1,75:0.3}[p.pl]-(p.enz==='1.5'?0.8:0)-(m.mmix==='multi'?0.7:0);dl=Math.max(0.1,dl);
-      const cA=col(S,'LVA'),cN=col(S,'NXB'),ser=[{ct:14.8+{400:0,150:0.1,75:0.9}[p.pl],pl:{400:1,150:0.6,75:0.33}[p.pl],color:cN},{ct:30.6,pl:1,color:C.gray,dash:1,w:1.4}];
-      let miss=0;for(let i=0;i<3;i++){if(dl>3&&i===2){ser.push({ct:null,color:cA});miss++;}else ser.push({ct:30.6+dl+R.n(0,0.2),pl:Math.max(0.18,1-dl*0.22),color:cA});}
-      if(dl>=1.2)G.knowM('cmp');
-      return {html:P.amp({title:'동시감염 검체',series:ser,legend:[{label:'녹시박터 10⁷',color:cN},{label:'루덴스 A 10² (동시감염)',color:cA},{label:'루덴스 A 단독',color:C.gray,dash:1}]})+P.table({title:'같은 조건에서 본 것',head:['루덴스 A의 Ct 지연','루덴스 A 검출','녹시박터 10² 카피 단독 검출'],rows:[[{t:'+'+f1(dl),c:dl<1.2?'ok':dl<2?'mid':'bad'},{t:(3-miss)+'/3',c:miss?'bad':'ok'},{t:p.pl===75?'1/3':'3/3',c:p.pl===75?'bad':'ok'}]]}),data:{dl}};
-    },
-    done:(res,p,S)=>{
-      const m=S.multi,dl=res.data.dl;m.plim=p.pl;m.enz=+p.enz;m.d.cmp=dl<1.2?0:dl<2?1:2;
-      const g=p.pl===75?1:dl<1.2?2:dl<2?1:0;S.facts.cmp={dl,pl:p.pl,g};
-      return {g,out:p.pl===75?'루덴스 A는 완전히 살아났다. 그런데 녹시박터 프라이머를 너무 줄여서 녹시박터가 저농도일 때 스스로 못 뜬다.':g===2?'녹시박터는 일찍 멈추고, 루덴스 A는 단독일 때와 거의 같은 자리에서 올라온다. 녹시박터의 Ct는 그대로다.':g===1?'루덴스 A가 뜨기는 한다. 단독일 때보다 1 Ct 넘게 늦다.':'루덴스 A가 3 Ct 넘게 밀렸고 한 웰은 아예 안 떴다. 녹시박터에 묻혔다.',why:'강한 타깃의 프라이머를 줄이면 그 타깃은 프라이머가 떨어져 일찍 멈춘다. Ct는 초반 사이클에서 정해지므로 거의 변하지 않고 플래토만 낮아진다. 남은 효소와 dNTP가 약한 타깃에게 돌아간다. 너무 줄이면 강한 타깃 자신의 저농도 감도가 무너진다.'};
-    },cx:['compete']},
-  {t:'quiz',q:'primer limiting으로 강한 타깃의 프라이머 농도를 줄이면, 그 타깃의 Ct와 플래토는?',opts:[{l:'Ct는 거의 그대로, 플래토만 낮아진다',ok:true},{l:'Ct가 크게 늦어지고 플래토는 그대로다'},{l:'Ct와 플래토 모두 변하지 않는다'}],why:'Ct는 산물이 아직 적은 초반 사이클에서 정해진다. 그때는 줄인 프라이머도 넉넉하다. 프라이머가 바닥나는 것은 산물이 많아진 후반이라 높이만 낮아진다.'}
-]});
+/* ── 2-6 경쟁. 녹시박터 프라이머를 어디까지 줄여야 하는지는 시나리오가 정한다 ── */
+add({id:'2-6',ch:2,title:'타깃 간 경쟁',sub:'강한 놈이 다 먹는다',days:1,goal:'동시감염 검체에서 저농도 타깃이 살아남게 한다.',steps:S=>{
+  const pc=S.sc.pl,rel=v=>pc.o.indexOf(v)-pc.o.indexOf(pc.opt);   // 음수면 알맞은 농도보다 진하다
+  return [
+    say('seo','환자가 두 가지에 같이 걸려 올 때가 있어. 한쪽은 균이 넘치고 한쪽은 겨우 있는 경우.','넘치는 쪽이 먼저 증폭되면서 효소와 dNTP를 다 써 버려. 뒤늦게 올라오려던 쪽은 먹을 게 없지.'),
+    {t:'exp',key:'cmp',title:'동시감염 시험',desc:'한 검체에 녹시박터 10⁷ 카피와 루덴스 A 10² 카피가 함께 있다. 회색 점선은 루덴스 A만 있을 때의 곡선이다.',max:4,best:{pl:pc.opt,enz:'1'},worst:{pl:400,enz:'1'},
+      ctl:[{id:'pl',l:'녹시박터 프라이머 농도',o:pc.o.map(v=>[v,v+' nM']),d:400},{id:'enz',l:'효소량',o:[['1','1×'],['1.5','1.5× (원가 상승)']],d:'1'}],cost:()=>[30,1],
+      run:(p,S,L,G)=>{
+        const m=S.multi,r=rel(p.pl);
+        let dl=(r<=-2?3.5:r===-1?2.2:r===0?0.9:0.3)-(p.enz==='1.5'?0.8:0)-(m.mmix==='multi'?0.7:0);dl=Math.max(0.1,dl);
+        const cA=col(S,'LVA'),cN=col(S,'NXB'),ser=[{ct:14.8+(r===0?0.1:r===1?0.9:r>=2?1.8:0),pl:r<=-2?1:r===-1?0.8:r===0?0.55:r===1?0.33:0.2,color:cN},{ct:30.6,pl:1,color:C.gray,dash:1,w:1.4}];
+        let miss=0;for(let i=0;i<3;i++){if(dl>3&&i===2){ser.push({ct:null,color:cA});miss++;}else ser.push({ct:30.6+dl+R.n(0,0.2),pl:Math.max(0.18,1-dl*0.22),color:cA});}
+        if(dl>=1.2)G.knowM('cmp');
+        const self=r<=0?'3/3':r===1?'1/3':'0/3';
+        return {html:P.amp({title:'동시감염 검체',series:ser,legend:[{label:'녹시박터 10⁷',color:cN},{label:'루덴스 A 10² (동시감염)',color:cA},{label:'루덴스 A 단독',color:C.gray,dash:1}]})+P.table({title:'같은 조건에서 본 것',head:['루덴스 A의 Ct 지연','루덴스 A 검출','녹시박터 10² 카피 단독 검출'],rows:[[{t:'+'+f1(dl),c:dl<1.2?'ok':dl<2?'mid':'bad'},{t:(3-miss)+'/3',c:miss?'bad':'ok'},{t:self,c:r>0?'bad':'ok'}]]}),data:{dl,r}};
+      },
+      done:(res,p,S)=>{
+        const m=S.multi,dl=res.data.dl,r=res.data.r;m.plim=p.pl;m.enz=+p.enz;m.d.cmp=dl<1.2?0:dl<2?1:2;
+        const g=r>0?1:dl<1.2?2:dl<2?1:0;S.facts.cmp={dl,pl:p.pl,g,low:r>0};
+        return {g,out:r>0?'루덴스 A는 완전히 살아났다. 그런데 녹시박터 프라이머를 너무 줄여서 녹시박터가 저농도일 때 스스로 못 뜬다.':g===2?'녹시박터는 일찍 멈추고, 루덴스 A는 단독일 때와 거의 같은 자리에서 올라온다. 녹시박터의 Ct는 그대로다.':g===1?'루덴스 A가 뜨기는 한다. 단독일 때보다 1 Ct 넘게 늦다.':'루덴스 A가 크게 밀렸다. 녹시박터에 묻혔다.',why:'강한 타깃의 프라이머를 줄이면 그 타깃은 프라이머가 떨어져 일찍 멈춘다. Ct는 초반 사이클에서 정해지므로 거의 변하지 않고 플래토만 낮아진다. 남은 효소와 dNTP가 약한 타깃에게 돌아간다. 너무 줄이면 강한 타깃 자신의 저농도 감도가 무너진다. 알맞은 자리는 농도를 바꿔 가며 찾는다.'};
+      },cx:['compete']},
+    {t:'draw',tag:'2-6',n:[1,2,2]},
+    {t:'draw',tag:'read2',n:1,p:[0.4,0.7,1]}
+  ];
+}});
 
 /* ── 2-7 내부대조 ── */
 add({id:'2-7',ch:2,title:'내부대조',sub:'음성을 믿게 해 주는 것',days:2,goal:'내부대조의 종류, 넣는 시점, 농도, 판정 기준을 정한다.',steps:[
@@ -189,7 +208,7 @@ add({id:'2-7',ch:2,title:'내부대조',sub:'음성을 믿게 해 주는 것',da
     {l:'DNA 플라스미드를 PCR 반응액에 넣는다',v:'pcr',g:0,out:'증폭 단계의 저해는 잡는다. 추출에서 핵산을 잃었는지, 역전사가 죽었는지는 알려 주지 않는다. RNA 타깃 키트에서 가장 약한 두 고리가 감시 밖에 남는다.'},
     {l:'검체 속 사람 유전자를 내부대조로 쓴다',d:'내인성 대조',v:'endo',g:1,out:'검체가 제대로 채취됐는지까지 알려 준다. 다만 검체마다 양이 달라 기준을 잡기 어렵고, 사람 세포가 없는 검체에는 쓸 수 없다. DNA를 증폭하면 역전사는 감시하지 못한다.'}
   ],why:'내부대조는 감시하려는 과정을 표적과 함께 통과해야 한다. RNA 타깃이면 RNA 대조를 쓰고, 추출부터 보려면 추출 전에 넣는다.',cx:['ic']},
-  {t:'choice',key:'icLv',q:'내부대조의 양은 어느 정도로 맞출까?',opts:[
+  {t:'choice',key:'icLv',fixed:true,q:'내부대조의 양은 어느 정도로 맞출까?',opts:[
     {l:'Ct 20 부근으로 넉넉하게',v:'high',g:0,out:'늘 강하게 뜬다. 그래서 가벼운 저해에는 꿈쩍하지 않고, 저농도 표적과 시약을 다투기까지 한다.'},
     {l:'Ct 30 부근으로 낮게',v:'low',g:2,out:'표적과 다투지 않을 만큼 적고, 반응이 조금만 눌려도 Ct가 밀리거나 사라질 만큼 민감하다.'}
   ],why:'내부대조는 약하게 넣어야 반응이 나빠졌을 때 먼저 쓰러진다. 강한 내부대조는 저농도 표적이 죽어 가는 동안에도 혼자 멀쩡하다.'},
@@ -203,7 +222,9 @@ add({id:'2-7',ch:2,title:'내부대조',sub:'음성을 믿게 해 주는 것',da
       S.facts.icRead=n;
       return {g,out:n===4?'네 칸 모두 맞다.':w.join(' '),why:'내부대조는 음성 결과를 보증하려고 있다. 표적이 뜬 웰은 이미 증폭이 일어났다는 증거가 있으니 내부대조를 보지 않는다. 표적이 안 뜬 웰만 내부대조로 가른다.'};
     },cx:['icread']},
-  {t:'fn',run:(S,L)=>{S.facts.ic={type:L.icType,lv:L.icLv};}}
+  {t:'fn',run:(S,L)=>{S.facts.ic={type:L.icType,lv:L.icLv};}},
+  {t:'draw',tag:'2-7',n:[1,2,2]},
+  {t:'draw',tag:'read2',n:1,p:[0.4,0.7,1]}
 ]});
 
 /* ── 2-8 멀티플렉스 재검증 ── */
@@ -214,14 +235,14 @@ add({id:'2-8',ch:2,title:'멀티플렉스 재검증',sub:'최종 조성에서 �
     cost:p=>[Math.round(40+p.rep*7.2+(p.co==='y'?40:0)+(p.pn==='y'?60:0)),2+(p.pn==='y'?2:0)],
     run:(p,S,L,G)=>{
       const m=S.multi,a=M.assay(S.assay),hot=matrix(S,m.sets).hot,sv=S.facts.svm||{g:2};
-      const kOf=t=>{let k={LVA:0.9,LVB:0.85,NXB:a.k}[t];if(hot.some(h=>h.t.indexOf(t)>=0))k*=0.6;if(m.mmix==='std')k*=0.85;if(sv.g===0)k*=0.75;return k;};
+      const kOf=t=>{let k={LVA:0.9,LVB:0.85,NXB:a.k*((S.facts.cmp||{}).low?0.3:1)}[t];if(hot.some(h=>h.t.indexOf(t)>=0))k*=0.6;if(m.mmix==='std')k*=0.85;if(sv.g===0)k*=0.75;return k;};
       const rows=[],lod={};
       ['LVA','LVB','NXB'].forEach(t=>{let ok=true;[20,10,5].forEach(c=>{const pos=R.binom(p.rep,1-Math.exp(-c*kOf(t)));rows.push({label:tn(t).s+' · '+c,pos,n:p.rep});if(ok&&pos/p.rep>=0.95)lod[t]=c;else ok=false;});if(!lod[t])lod[t]='20 초과';});
       let html=P.hits({title:'타깃별 양성률 · 수준당 '+p.rep+'반복',rows,unit:'타깃 · 카피'}),co=null,fp=null;
       if(p.co==='y'){co=R.binom(p.rep,1-Math.exp(-10*kOf('LVA')*{0:1,1:0.5,2:0.15}[m.d.cmp]));html+=P.hits({title:'동시감염: 루덴스 A 10카피 + 녹시박터 10⁷카피',rows:[{label:'루덴스 A 검출',pos:co,n:p.rep}],unit:'조건'});if(co/p.rep<0.9)G.knowM('cmp');}
       if(p.pn==='y'){
         fp=m.comp?0:R.binom(20,0.16);const xr=S.assay.d.xr>0;
-        html+=P.table({title:'멀티플렉스 조성에서의 교차반응과 위양성',head:['시험','결과'],rows:[['근연종·감별 병원체 8종 (10⁶ 카피)',xr?{t:'N. mitis가 녹시박터 채널에서 양성',c:'bad'}:{t:'전부 미검출',c:'ok'}],['루덴스 A 고농도 단독 검체 20개',fp?{t:fp+'개에서 옆 채널 양성',c:'bad'}:{t:'다른 채널 전부 음성',c:'ok'}]],rh:true});
+        html+=P.table({title:'멀티플렉스 조성에서의 교차반응과 위양성',head:['시험','결과'],rows:[['근연종·감별 병원체 8종 (10⁶ 카피)',xr?{t:S.sc.nb[0]+'가 녹시박터 채널에서 양성',c:'bad'}:{t:'전부 미검출',c:'ok'}],['루덴스 A 고농도 단독 검체 20개',fp?{t:fp+'개에서 옆 채널 양성',c:'bad'}:{t:'다른 채널 전부 음성',c:'ok'}]],rh:true});
         if(fp)G.knowM('xt');if(xr)G.know('xr');
       }
       return {html,data:{lod,co,fp}};
@@ -235,7 +256,8 @@ add({id:'2-8',ch:2,title:'멀티플렉스 재검증',sub:'최종 조성에서 �
     {l:'1장에서 구한 싱글플렉스 LoD를 그대로 옮겨 적는다',v:'single',g:0,out:'그 숫자는 다른 조성, 다른 조건의 숫자다. 이 키트에서 재현되지 않으면 허위 기재가 된다.'},
     {l:'세 타깃 중 가장 좋은 값 하나로 통일해 적는다',v:'best',g:0,out:'가장 약한 타깃을 검사하는 사람은 설명서에 적힌 감도를 얻지 못한다.'}
   ],why:'성능은 최종 조성, 최종 조건에서 타깃별로 잰다. 그 값과 그 값을 얻은 방법을 함께 적는 것이 사용설명서다.'},
-  {t:'fn',run:(S,L)=>{S.facts.mlod.claim=L.claim;}}
+  {t:'fn',run:(S,L)=>{S.facts.mlod.claim=L.claim;}},
+  {t:'draw',tag:'2-8',n:[1,2,2]}
 ]});
 
 /* ── 2-9 결재: 인허가 심사 ── */
@@ -259,8 +281,9 @@ add({id:'2-9',ch:2,boss:'sim',title:'인허가 심사',sub:'심사관',goal:'멀
       cite:'타깃별 ΔCt 비교표를 낸다.',admit:'기준을 넘는 타깃이 있다. 조성 개선 계획을 낸다.',bluff:'멀티플렉스는 원래 조금 손해를 본다고 답한다.',
       win:'"네 타깃 모두 1 Ct 안. 동등하다고 보겠습니다."',part:'"기준을 넘는 타깃이 있군요. 그 타깃의 LoD가 그만큼 나빠졌을 겁니다."',lose:'"이 차이는 감도 몇 배의 손실입니다. 원래 그렇다는 말은 근거가 아닙니다."',
       lesson:'멀티플렉스의 타깃마다 단독 반응과의 Ct 차이를 보이고, 기준(보통 1 Ct) 안에 든다는 것을 자료로 낸다.'}),
+    {t:'draw',tag:'boss2',n:[0,1,2],bq:1},
     obj({name:'채널 간 번짐',q:'한 채널의 강한 신호가 옆 채널에서 양성으로 읽히지 않는다는 근거는 무엇입니까.',ord:[2,0,1],
-      ev:S=>{const m=S.multi,fp=(S.facts.mlod||{}).fp;if(m.comp)return {lvl:2,text:'단일 형광 표준으로 색 보정. 보정 뒤 번짐 0.5% 미만.'};return {lvl:0,text:'색 보정은 하지 않았다. FAM의 8.6%가 HEX에서 읽힌다.',reveal:fp?'"제출하신 원자료에, 루덴스 A 고농도 검체 가운데 옆 채널이 threshold를 넘은 웰이 **'+fp+'개** 있습니다."':null};},
+      ev:S=>{const m=S.multi,fp=(S.facts.mlod||{}).fp;if(m.comp)return {lvl:2,text:'단일 형광 표준으로 색 보정. 보정 뒤 번짐 0.5% 미만.'};return {lvl:0,text:'색 보정은 하지 않았다. FAM의 '+S.sc.xt[0][1]+'%가 HEX에서 읽힌다.',reveal:fp?'"제출하신 원자료에, 루덴스 A 고농도 검체 가운데 옆 채널이 threshold를 넘은 웰이 **'+fp+'개** 있습니다."':null};},
       cite:'크로스토크 측정표와 보정 기록을 낸다.',admit:'색 보정을 하지 않았다. 보정 후 재시험을 약속한다.',bluff:'threshold를 넉넉히 잡으면 문제없다고 답한다.',
       win:'"보정 전후 값이 다 있군요. 됐습니다."',part:'"자료가 부족합니다."',lose:'"보정하지 않은 장비에서 얻은 음성 결과를 어떻게 믿으라는 겁니까."',
       lesson:'크로스토크는 단일 형광 표준으로 재고 색 보정으로 뺀다. 보정 전후의 수치를 자료로 남긴다.',cx:['xtalk']}),
@@ -274,6 +297,7 @@ add({id:'2-9',ch:2,boss:'sim',title:'인허가 심사',sub:'심사관',goal:'멀
       cite:'내부대조 설계 근거를 낸다.',admit:'감시하지 못하는 단계가 있다. 설계를 고치겠다고 한다.',bluff:'내부대조는 뜨기만 하면 된다고 답한다.',
       win:'"추출부터 역전사, 증폭까지 함께 통과하고, 약하게 넣었군요. 좋습니다."',part:'"감시가 닿지 않는 단계가 있거나 양이 과합니다."',lose:'"이 내부대조는 추출과 역전사가 실패해도 양성으로 나옵니다. 무엇을 보증합니까."',
       lesson:'내부대조는 표적과 같은 종류의 핵산으로, 감시하려는 첫 단계 앞에, 약하게 넣는다.'}),
+    {t:'draw',tag:'boss2',n:[0,1,2],bq:1},
     obj({name:'판정 기준',q:'표적은 양성인데 내부대조가 뜨지 않은 검체는 어떻게 판정합니까.',ord:[2,1,0],
       ev:S=>{const n=S.facts.icRead||0;return {lvl:n===4?2:n===3?1:0,text:'판정표 네 칸 가운데 '+n+'칸이 옳게 작성됨.'};},
       cite:'판정표를 낸다. 표적이 양성이면 내부대조와 무관하게 양성.',admit:'판정표에 틀린 칸이 있었다. 고쳐서 다시 낸다.',bluff:'내부대조가 안 떴으니 전부 무효로 본다고 답한다.',
