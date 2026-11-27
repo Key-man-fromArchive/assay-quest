@@ -64,13 +64,13 @@ function mkOligos(D){
     gcc:()=>({g:0,set:{grun:1},h:'3′ 끝 다섯 자리가 전부 G·C인 후보',rows:Fr({gc:ri(54,59),end:pick(['GCGCC','CGGCG','GCCGC']),endw:{w:'끝 5자리가 모두 G·C',lv:3}}),out:'3′ 끝 다섯 자리가 전부 G와 C예요. 끝이 이렇게 단단하면 몇 자리만 맞아도 연장이 시작돼요. 끝 다섯 자리 가운데 G·C는 셋 이하가 보통이에요.'}),
     tmhigh:()=>{const tm=f1(rnd(65.6,67.4));return {g:0,set:{tmgap:1},h:'Tm이 혼자 높은 후보',rows:Fr({len:ri(24,26),tm:tm+'°C',tmw:{w:'다른 후보보다 6°C쯤 높아요',lv:2},gc:ri(56,60)}),out:'Tm이 '+tm+'°C예요. 짝이 될 역방향 후보들은 60°C 근처예요. 한 온도에서 두 프라이머가 같이 잘 붙을 수 없어요.'};},
     tmlow:()=>{const tm=f1(rnd(52.6,54.4));return {g:0,set:{tmgap:1},h:'Tm이 혼자 낮은 후보',rows:Fr({len:ri(16,17),tm:tm+'°C',tmw:{w:'다른 후보보다 6°C쯤 낮아요',lv:2},gc:ri(40,44)}),out:'Tm이 '+tm+'°C예요. 짝이 될 역방향 후보들은 60°C 근처예요. 그 온도에서 이 프라이머는 절반쯤 떨어져 있어요.'};},
-    self:()=>{const e=pick(PAL);return {g:0,set:{dimer:2},h:'3′ 끝이 회문인 후보',rows:Fr({len:ri(20,22),end:e,endw:{w:'회문 → 자기 다이머',lv:2},self:dG(8.2,9.8),selfw:{w:'강해요',lv:3}}),out:'3′ 끝 '+e+'는 상보 가닥을 거꾸로 읽어도 '+e+'다. 같은 프라이머 두 분자가 3′ 끝끼리 붙어 서로를 연장해요.'};},
+    self:()=>{const e=pick(PAL);return {g:0,set:{dimer:2},h:'3′ 끝이 회문인 후보',rows:Fr({len:ri(20,22),end:e,endw:{w:'회문 → 셀프 다이머',lv:2},self:dG(8.2,9.8),selfw:{w:'강해요',lv:3}}),out:'3′ 끝 '+e+'는 상보 가닥을 거꾸로 읽어도 '+e+'다. 같은 프라이머 두 분자가 3′ 끝끼리 붙어 서로를 연장해요.'};},
     mild:()=>{const gc=ri(62,65);return {g:1,rows:Fr({tm:tmv(60.6,61.6),gc,gcw:{w:'기준을 조금 넘어요',lv:3}}),out:'쓸 수는 있어요. GC가 '+gc+'%로 기준(40~60%)을 조금 넘어요. 흠 없는 후보가 따로 있었어요.'};}
   };
   const Rr=o=>[row('길이',(o.len||ri(20,23))+' nt'),row('Tm',o.tm||tmv(59.3,60.7),o.tmw),row('3′ 끝','…'+(o.end||pick(END)),o.endw),row('3′ 자기 상보 ΔG',o.self||dG(1.4,2.8),o.selfw),row('F와의 3′ 상보 ΔG',o.cross||dG(1.8,3.4),o.crossw),row('앰플리콘',(o.amp||ri(84,138))+' bp',o.ampw)].concat(hard?[row('표적 균주 변이',o.snp||'3′ 끝과 겹치지 않음',o.snpw)]:[]);
   const Rt={
     ok:()=>{const amp=ri(84,138);return {g:2,rows:Rr({amp}),out:'Tm이 정방향 후보들과 맞고, 3′ 끝이 조용하고, 앰플리콘이 '+amp+' bp예요.'};},
-    self:()=>{const e=pick(PAL);return {g:0,set:{dimer:2},h:'3′ 끝이 회문인 후보',rows:Rr({end:e,endw:{w:'회문 → 자기 다이머',lv:2},self:dG(8.2,9.8),selfw:{w:'강해요',lv:3}}),out:'3′ 끝 '+e+'는 상보 가닥을 거꾸로 읽어도 '+e+'다. 같은 프라이머 두 분자가 3′ 끝끼리 붙어 서로를 연장해요.'};},
+    self:()=>{const e=pick(PAL);return {g:0,set:{dimer:2},h:'3′ 끝이 회문인 후보',rows:Rr({end:e,endw:{w:'회문 → 셀프 다이머',lv:2},self:dG(8.2,9.8),selfw:{w:'강해요',lv:3}}),out:'3′ 끝 '+e+'는 상보 가닥을 거꾸로 읽어도 '+e+'다. 같은 프라이머 두 분자가 3′ 끝끼리 붙어 서로를 연장해요.'};},
     cross:()=>{const x=f1(rnd(7.6,9.2));return {g:0,set:{dimer:1},h:'정방향과 3′ 끝이 맞물리는 후보',rows:Rr({cross:'−'+x+' kcal/mol',crossw:{w:'F와 3′ 끝이 맞물려요',lv:2}}),out:'혼자서는 깨끗해요. 그런데 정방향 프라이머와 3′ 끝끼리 −'+x+' kcal/mol로 붙어요. 서로를 주형 삼아 짧은 산물을 만들어요. 다이머는 한 프라이머 안에서만 생기지 않아요.'};},
     long:()=>{const amp=ri(290,460);return {g:0,set:{long:1},h:'앰플리콘이 긴 후보',rows:Rr({amp,ampw:{w:'qPCR에는 길어요',lv:2}}),out:'프라이머 자체는 깨끗해요. 앰플리콘이 '+amp+' bp예요. 짧은 연장 시간 안에 끝까지 못 가는 가닥이 사이클마다 생겨요.'};},
     tm:()=>{const hi=Math.random()<0.5,tm=f1(hi?rnd(65.4,67.0):rnd(52.8,54.4));return {g:0,set:{tmgap:1},h:'Tm이 정방향과 안 맞는 후보',rows:Rr({len:hi?ri(25,27):ri(16,17),tm:tm+'°C',tmw:{w:'정방향 후보와 6°C쯤 달라요',lv:2}}),out:'Tm이 '+tm+'°C예요. 정방향 후보들은 60°C 근처예요. 두 프라이머가 같은 온도에서 함께 잘 붙을 수 없어요.'};},
@@ -82,7 +82,7 @@ function mkOligos(D){
     ok:()=>({g:2,rows:Pr({}),out:'프라이머보다 9°C쯤 높고, 5′ 끝이 G가 아니고, G보다 C가 많아요.'}),
     g5:()=>({g:0,set:{lowsig:1},h:'5′ 첫 염기가 G인 후보',rows:Pr({b5:'G',b5w:{w:'G가 형광을 약하게 해요',lv:2}}),out:'Tm은 좋아요. 5′ 첫 염기가 G예요. 형광단 바로 옆의 G는 프로브가 잘린 뒤에도 형광을 일부 꺼 버려요.'}),
     lowtm:()=>{const tm=f1(rnd(60.2,62.0));return {g:0,set:{lowsig:2},h:'Tm이 프라이머와 비슷한 후보',rows:Pr({len:ri(17,19),tm:tm+'°C',tmw:{w:'프라이머와 비슷해요',lv:2}}),out:'Tm이 '+tm+'°C로 프라이머와 같아요. 프라이머가 붙어 연장을 시작할 때 프로브는 아직 반쯤 떨어져 있어요. 잘릴 프로브가 없으면 신호도 없어요.'};},
-    long:()=>{const len=ri(34,37);return {g:0,set:{lowsig:1},h:'길이가 유난히 긴 후보',rows:Pr({len,lenw:{w:'형광단과 소광단이 멀어요',lv:3},tm:tmv(71.6,73.4)}),out:'길이가 '+len+' nt예요. 형광단과 소광단 사이가 멀어 소광이 덜 돼요. 배경이 높아지고 증폭으로 늘어나는 형광은 작게 보여요. 긴 프로브가 꼭 필요하면 가운데에 소광단을 하나 더 넣어요.'};},
+    long:()=>{const len=ri(34,37);return {g:0,set:{lowsig:1},h:'길이가 유난히 긴 후보',rows:Pr({len,lenw:{w:'형광단과 퀜처가 멀어요',lv:3},tm:tmv(71.6,73.4)}),out:'길이가 '+len+' nt예요. 형광단과 퀜처 사이가 멀어 퀜칭이 덜 돼요. 배경이 높아지고 증폭으로 늘어나는 형광은 작게 보여요. 긴 프로브가 꼭 필요하면 가운데에 퀜처를 하나 더 넣어요.'};},
     g4:()=>({g:0,set:{lowsig:1},h:'G가 넷 연속으로 든 후보',rows:Pr({g:ri(8,9),c:ri(10,11),gx:' · GGGG 포함',gcw:{w:'G 4연속',lv:3}}),out:'Tm과 5′ 끝은 좋아요. 가운데에 G가 넷 연속으로 있어요. G가 몰린 올리고는 저희끼리 겹쳐 쌓여 주형에 덜 붙고 형광도 눌려요.'}),
     mild:()=>{const g=ri(9,10),c=ri(4,5);return {g:1,rows:Pr({g,c,gcw:{w:'G가 C보다 많아요',lv:3}}),out:'쓸 수는 있어요. G가 '+g+'개, C가 '+c+'개예요. 같은 자리를 반대 가닥으로 잡으면 C가 더 많은 프로브가 되고, 보통 그쪽이 신호가 좋아요.'};}
   };

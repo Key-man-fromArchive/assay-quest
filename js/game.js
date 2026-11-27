@@ -111,7 +111,7 @@ function assaySheet(){
   if(S.ch===2&&(S.track||'mol')==='mol'){
     const m=S.multi,nm={LVA:'루덴스 A',LVB:'루덴스 B',NXB:'녹시박터',IC:'내부대조'};
     const md=Object.keys(m.d).filter(k=>m.d[k]&&m.known[k]).map(k=>`<li><b>${AQ.debuffs[k].n}</b>${AQ.debuffs[k].d}</li>`).join('');
-    h+=`<h2 class="mt">4-플렉스 패널</h2><table class="spec wide">${Object.keys(nm).map(t=>row(nm[t],(m.dyes[t]?DY[m.dyes[t]]:'채널 미정')+' · 세트 '+m.sets[t])).join('')}${row('기준 형광',m.passive==null?'미정':m.passive==='none'?'사용 안 함':'ROX')}${row('마스터믹스',m.mmix==='multi'?'멀티플렉스 전용':'일반')}${row('색 보정',m.comp?'완료':'안 함')}${row('녹시박터 프라이머',m.plim+' nM')}</table><h3>발견된 약점</h3>${md?`<ul class="deb">${md}</ul>`:'<p class="mute">아직 없어요.</p>'}`;
+    h+=`<h2 class="mt">4-플렉스 패널</h2><table class="spec wide">${Object.keys(nm).map(t=>row(nm[t],(m.dyes[t]?DY[m.dyes[t]]:'채널 미정')+' · 세트 '+m.sets[t])).join('')}${row('패시브 레퍼런스',m.passive==null?'미정':m.passive==='none'?'사용 안 함':'ROX')}${row('마스터믹스',m.mmix==='multi'?'멀티플렉스 전용':'일반')}${row('색 보정',m.comp?'완료':'안 함')}${row('녹시박터 프라이머',m.plim+' nM')}</table><h3>발견된 약점</h3>${md?`<ul class="deb">${md}</ul>`:'<p class="mute">아직 없어요.</p>'}`;
   }
   if(TK().sheet)h+=TK().sheet(S);
   return h;
