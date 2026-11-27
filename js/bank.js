@@ -7,6 +7,7 @@ const AQ=window.AQ,R=AQ.R,P=AQ.P,C=AQ.C,bank=AQ.bank=[],cnt={};
 const nid=t=>{cnt[t]=(cnt[t]||0)+1;return t+'#'+cnt[t];};
 const Q=(tag,lv,cls,q,opts,why,cx,plot)=>{bank.push({id:nid(tag),tag,lv,cls:cls||null,q,opts,why,cx,plot});};
 const Gn=(tag,lv,cls,gen,cx)=>{bank.push({id:nid(tag),tag,lv,cls:cls||null,gen,cx});};
+AQ.bankAdd={Q,Gn};   // 과제 파일이 자기 문제를 더할 때 쓴다
 const pick=R.pick,ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),num=x=>Math.round(x).toLocaleString('ko-KR');
 const sci=x=>{let e=Math.floor(Math.log10(x)),m=x/Math.pow(10,e);if(m>=9.95){m=1;e++;}return m.toFixed(1)+' × 10'+P.sup(e);};
 

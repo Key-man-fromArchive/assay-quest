@@ -31,7 +31,7 @@ const RG={
   weak5:{g:1,d:'표적 균주 모두 같아요. 근연종과는 5′ 쪽 몇 자리가 달라요.',out:()=>'표적은 모두 같고 근연종과도 달라요. 다만 다른 자리가 전부 5′ 쪽이에요. 3′ 쪽 절반은 근연종과 똑같아서, 조건이 느슨하면 근연종에서도 연장이 시작돼요.',fx:A=>{A.d.xr=Math.max(A.d.xr,1);}},
   end1:{g:1,d:'표적 균주 모두 같아요. 근연종과는 3′ 끝 한 자리가 달라요.',out:()=>'표적은 모두 같고, 근연종은 3′ 끝 한 자리가 달라요. 방향은 맞아요. 다만 한 자리 차이는 효소가 가끔 넘어가요. 근연종이 고농도로 들어오면 늦게라도 떠요.',fx:A=>{A.d.xr=Math.max(A.d.xr,1);}}
 };
-add({id:'1-1',ch:1,title:'타깃 고르기',sub:'무엇을 증폭할 것인가',days:3,goal:'녹시박터만 가진, 모든 녹시박터가 가진 서열을 찾아요.',steps:S=>{
+add({id:'1-1',ch:1,track:'mol',title:'타깃 고르기',sub:'무엇을 증폭할 것인가',days:3,goal:'녹시박터만 가진, 모든 녹시박터가 가진 서열을 찾아요.',steps:S=>{
   const sc=S.sc,dz=D(S);
   return [
     say('seo','첫 질문은 늘 같아. **무엇을 증폭할 건가.** 좋은 타깃은 표적 균주에는 전부 있고, 표적이 아닌 생물에는 없거나 달라야 해.','설계팀이 후보 유전자를 '+sc.genes.length+'개 뽑아 놨어. 표를 읽고 골라.'),
@@ -48,8 +48,9 @@ add({id:'1-1',ch:1,title:'타깃 고르기',sub:'무엇을 증폭할 것인가',
 
 /* ── 1-2 프라이머와 프로브. 후보는 시나리오가 만든다 ── */
 function applySet(S,set){const A=S.assay,d=A.d;Object.keys(set||{}).forEach(k=>{if(k==='snp'){A.snp=1;d.incl=Math.max(d.incl,1);}else d[k]=Math.max(d[k],set[k]);});}
+AQ.applySet=applySet;
 const cand=(key,list)=>list.map(o=>({l:o.l,rows:o.rows,g:o.g,out:o.out,fx:S=>{S.assay[key]=o.l;applySet(S,o.set);}}));
-add({id:'1-2',ch:1,title:'프라이머와 프로브',sub:'올리고 세 개를 골라요',days:1,goal:'정방향·역방향 프라이머와 프로브를 고르고 주문해요.',steps:S=>{
+add({id:'1-2',ch:1,track:['mol','bio'],title:'프라이머와 프로브',sub:'올리고 세 개를 골라요',days:1,goal:'정방향·역방향 프라이머와 프로브를 고르고 주문해요.',steps:S=>{
   const sc=S.sc;
   return [
     say('seo','설계 프로그램이 후보를 뽑아 줬어. 프로그램은 점수만 매기고 판단은 안 해. 숫자를 읽고 골라.','프라이머 기준은 이래. 길이 18~25 nt, Tm 58~62°C, 두 프라이머의 Tm 차이 2°C 이내, GC 40~60%. 같은 염기 4개 연속은 피해. 3′ 끝끼리 강하게 붙는 후보(ΔG가 크게 음수)도 걸러.'),
@@ -64,8 +65,8 @@ add({id:'1-2',ch:1,title:'프라이머와 프로브',sub:'올리고 세 개를 �
 }});
 
 /* ── 1-3 첫 런: SYBR Green ── */
-add({id:'1-3',ch:1,title:'첫 런',sub:'SYBR Green으로 프라이머 검증',days:1,goal:'프라이머가 산물 하나만 만드는지 멜트 커브로 확인해요.',steps:[
-  say('seo','올리고가 왔어. 프로브를 쓰기 전에 **SYBR Green**으로 프라이머부터 본다. SYBR은 이중가닥이면 뭐든 빛나니까, 프라이머가 엉뚱한 걸 만들면 바로 보여.','플레이트는 네가 짜 봐. 주형은 10⁵ 카피로 줄게.'),
+add({id:'1-3',ch:1,track:['mol','bio','eng'],title:'첫 런',sub:'SYBR Green으로 프라이머 검증',days:1,goal:'프라이머가 산물 하나만 만드는지 멜트 커브로 확인해요.',steps:[
+  say('seo',S=>(AQ.tk(S).run1||'올리고가 왔어.')+' 프로브를 쓰기 전에 **SYBR Green**으로 프라이머부터 본다. SYBR은 이중가닥이면 뭐든 빛나니까, 프라이머가 엉뚱한 걸 만들면 바로 보여.','플레이트는 네가 짜 봐. 주형은 10⁵ 카피로 줄게.'),
   {t:'exp',key:'sybr',title:'SYBR Green 런과 멜트 커브',desc:'증폭이 끝나면 온도를 올리며 산물이 녹는 지점을 봐요.',max:4,best:{ta:60,ntc:'y',rep:3},worst:{ta:56,ntc:'n',rep:2},
     ctl:[{id:'ta',l:'어닐링 온도',o:[[56,'56°C'],[58,'58°C'],[60,'60°C'],[62,'62°C']],d:60},{id:'ntc',l:'NTC (주형 없는 대조)',o:[['y','넣어요'],['n','뺀다 (웰 절약)']]},{id:'rep',l:'반복',o:[[2,'2웰'],[3,'3웰']],d:3}],
     cost:()=>[15,1],
@@ -108,7 +109,7 @@ add({id:'1-3',ch:1,title:'첫 런',sub:'SYBR Green으로 프라이머 검증',da
 /* ── 1-4 조건 최적화. 최적 온도, 프라이머마다 필요한 농도, Mg²⁺는 시나리오가 정한다 ── */
 const TEMPS=[54,56,58,60,62,64,66],CS=[100,300,900],lvl=x=>CS.indexOf(x);
 const mgDc=x=>x<0?0.25*-x+0.85*Math.max(0,-x-1):0.08*Math.pow(x,1.5),mgPl=x=>x<0?Math.max(0.3,1+0.1*x-0.14*Math.max(0,-x-1)):1-0.03*Math.pow(x,1.5);
-add({id:'1-4',ch:1,title:'조건 잡기',sub:'온도, 농도, 그리고 Mg²⁺',days:1,goal:'프로브 반응의 어닐링 온도와 프라이머 농도를 정해요.',steps:[
+add({id:'1-4',ch:1,track:['mol','bio','eng'],title:'조건 잡기',sub:'온도, 농도, 그리고 Mg²⁺',days:1,goal:'프로브 반응의 어닐링 온도와 프라이머 농도를 정해요.',steps:[
   say('seo','이제 프로브를 넣는다. 먼저 형광이 제대로 올라오는지 한 번 보고, 그다음 조건을 잡자.'),
   {t:'exp',key:'probe1',title:'프로브 첫 런',desc:'10⁵ 카피와 10² 카피를 3웰씩, NTC 2웰. 회색 점선은 잘 만든 프로브 어세이에서 기대하는 형광 높이예요.',once:true,cost:()=>[20,1],
     run:(p,S,L,G)=>{
@@ -124,14 +125,14 @@ add({id:'1-4',ch:1,title:'조건 잡기',sub:'온도, 농도, 그리고 Mg²⁺'
     {l:'threshold만 넘으면 돼요. 그대로 가요',g:0,out:'지금은 넘어요. 시약 로트가 바뀌거나 장비가 바뀌면 넘지 못하는 날이 와요.'}
   ],why:'형광의 높이(ΔRn)는 판정의 여유예요. 낮은 신호는 threshold 근처에서 작은 변동에도 양성과 음성이 뒤집혀요.'},
   say('seo','다음은 **어닐링 온도**. 구배 블록으로 한 번에 일곱 온도를 걸 수 있어. 주형은 10³ 카피. 이 프라이머들이 몇 도를 좋아하는지는 돌려 봐야 알아.'),
-  {t:'exp',key:'grad',title:'어닐링 온도 구배',once:true,best:{nb:'y'},worst:{nb:'n'},ctl:[{id:'nb',l:'플레이트 구성',o:[['n','표적 주형만'],['y','근연종 DNA 웰도 함께 (+5만원)']],col:1}],cost:p=>[20+(p.nb==='y'?5:0),1],
+  {t:'exp',key:'grad',title:'어닐링 온도 구배',once:true,best:{nb:'y'},worst:{nb:'n'},ctl:[{id:'nb',l:'플레이트 구성',o:[['n','표적 주형만'],['y','근연종 핵산 웰도 함께 (+5만원)']],col:1}],cost:p=>[20+(p.nb==='y'?5:0),1],
     run:(p,S,L,G)=>{
       const sd=G.sd(),a0=M.assay(S.assay),T0=a0.T0;
       const items=TEMPS.map(T=>{const a=M.assay(S.assay,{ta:T});return {label:T+'°',v:M.ct(1e3*a.cpg,a.E)+R.n(0,sd*0.4)-(T<=a0.opt-4?0.15:0),color:C.FAM};});
       let html=P.bars({title:'어닐링 온도별 Ct (표적 10³ 카피)',items,ymin:Math.floor(Math.min.apply(null,items.map(i=>i.v)))-2,ylab:'Ct'});
       if(p.nb==='y'){
         const row=TEMPS.map(T=>{const r=T-T0,ax=M.assay(S.assay,{ta:T}).xr;let c=null;if(ax===2)c=27.4+0.45*r;else if(ax===1)c=r<=0?34.8+0.45*r:34.8+0.9*(r-2);else if(r<=-6)c=37.2;return c==null?{t:'−',c:'ok'}:{t:f1(c),c:'bad'};});
-        html+=P.table({title:'근연종 '+S.sc.nb[0]+' DNA 10⁶ 카피 웰의 Ct',head:TEMPS.map(T=>T+'°'),rows:[row],note:'− 는 40사이클까지 증폭 없음.'});
+        html+=P.table({title:'근연종 '+S.sc.nb[0]+' '+AQ.tk(S).nuc+' 10⁶ 카피 웰의 Ct',head:TEMPS.map(T=>T+'°'),rows:[row],note:'− 는 40사이클까지 증폭 없음.'});
         if(S.assay.d.xr)G.know('xr');
       }
       S.facts.nb=p.nb==='y';
@@ -201,7 +202,7 @@ function refit(S,L,pts){
 }
 const stdFact=(S,d)=>{S.facts.std={pts:d.pts,rep:d.rep,care:d.care,E:d.E,r2:d.r2,pass:d.pass};};
 add({id:'1-5',ch:1,title:'표준곡선',sub:'증폭 효율을 숫자로',days:1,goal:'계열 희석으로 효율과 직선성을 구해요.',steps:[
-  say('seo','이제 숫자로 말할 차례야. **증폭 효율.** 농도를 아는 표준물질을 계열 희석해서 log 농도와 Ct가 직선인지, 기울기가 얼마인지 본다.','표준물질은 타깃 구간을 넣은 플라스미드야. 흡광도로 농도를 재 놨어. 먼저 원액이 µL당 몇 카피인지 계산해 봐.'),
+  say('seo','이제 숫자로 말할 차례야. **증폭 효율.** 농도를 아는 표준물질을 계열 희석해서 log 농도와 Ct가 직선인지, 기울기가 얼마인지 본다.',S=>{const t=AQ.tk(S).stdLine;return (typeof t==='function'?t(S):t)||'표준물질은 타깃 구간을 넣은 플라스미드야. 흡광도로 농도를 재 놨어. 먼저 원액이 µL당 몇 카피인지 계산해 봐.';}),
   {t:'draw',tag:'1-5c',n:1},
   {t:'exp',key:'std',title:'표준곡선 실험',desc:S=>'10배 계열 희석. 7포인트는 10⁷~10¹, 5포인트는 10⁶~10², 3포인트는 10⁶~10⁴ 카피예요. 합격 기준은 효율 90~110%, R² '+D(S).r2+' 이상.',max:3,best:{pts:7,rep:3,dil:'care'},worst:{pts:3,rep:1,dil:'fast'},
     ctl:[{id:'pts',l:'농도 포인트',o:[[3,'3개'],[5,'5개'],[7,'7개']]},{id:'rep',l:'포인트당 반복',o:[[1,'1웰'],[2,'2웰'],[3,'3웰']]},{id:'dil',l:'희석 방식',o:[['fast','빠르게 (팁 재사용)'],['care','꼼꼼히 (매번 새 팁, 볼텍싱)']],col:1}],
@@ -279,7 +280,7 @@ const panel=S=>[
   {id:'n5',l:'사람 게놈 DNA',d:'검체에 늘 섞여 있는 숙주 핵산',cost:10},
   {id:'n6',l:'계통이 먼 세균 5종',d:'고초균, 유산균 등',cost:25}
 ];
-add({id:'1-7',ch:1,title:'특이도 패널',sub:'잡을 것과 잡지 말 것',days:6,goal:'실제 균주로 포괄성과 배타성을 확인해요.',steps:[
+add({id:'1-7',ch:1,track:'mol',title:'특이도 패널',sub:'잡을 것과 잡지 말 것',days:6,goal:'실제 균주로 포괄성과 배타성을 확인해요.',steps:[
   say('seo','정렬로 본 건 데이터베이스에 있는 서열뿐이야. 이제 실제 균주로 확인한다.',S=>'포괄성은 표적 균주를 다양하게, 배타성은 **가장 틀리기 쉬운 것**을 넣어. 비표적은 일부러 고농도(10⁶ 카피)로 넣는다. 예산이 있으니 최대 '+D(S).panel+'종.'),
   {t:'multi',key:'panel',q:'패널에 넣을 것을 골라요.',max:S=>D(S).panel,min:3,best:S=>D(S).panel>=8?['t1','t2','t3','t4','n1','n2','n3','n5']:['t1','t2','t3','t4','n1','n3','n5'],worst:['t1','n6','n4'],items:S=>R.shuffle(panel(S)),
     done:(sel,S,L,G)=>{
@@ -309,8 +310,9 @@ add({id:'1-7',ch:1,title:'특이도 패널',sub:'잡을 것과 잡지 말 것',d
 ]});
 function L_doc(S){['xr','incl'].forEach(k=>{if(S.assay.d[k]&&S.assay.known[k])S.assay.doc[k]=1;});}
 
-/* ── 1-8 정밀도와 방해물질 ── */
-add({id:'1-8',ch:1,title:'정밀도와 방해물질',sub:'다른 날, 다른 손, 진짜 검체',days:1,goal:'결과가 날짜와 사람에 흔들리지 않는지, 검체 속 물질에 눌리지 않는지 봐요.',steps:[
+/* ── 1-8 정밀도와 방해물질. 검체 두 종류의 이름은 과제가 바꿀 수 있다(mx) ── */
+const mxName=S=>AQ.tk(S).mx||{blood:'전혈',stool:'분변'};
+add({id:'1-8',ch:1,track:['mol','bio','eng'],title:'정밀도와 방해물질',sub:'다른 날, 다른 손, 진짜 검체',days:1,goal:'결과가 날짜와 사람에 흔들리지 않는지, 검체 속 물질에 눌리지 않는지 봐요.',steps:[
   say('seo','지금까지는 네가, 같은 날, 깨끗한 주형으로 돌렸어. 키트는 다른 사람이, 다른 날, 지저분한 검체로 돌려.','먼저 **정밀도**. 조건을 어디까지 바꿔 볼지 네가 정해.'),
   {t:'exp',key:'prec',title:'정밀도 시험',desc:'하루에 작업자마다 한 런, 런마다 수준별 3웰.',max:2,best:{days:5,ops:2,lv:'3'},worst:{days:1,ops:1,lv:'1'},
     ctl:[{id:'days',l:'실험일 수',o:[[1,'1일'],[3,'3일'],[5,'5일']]},{id:'ops',l:'작업자',o:[[1,'1명'],[2,'2명']]},{id:'lv',l:'농도 수준',o:[['1','중간 농도만'],['3','고 · 중 · 저 3수준']],col:1}],
@@ -327,9 +329,9 @@ add({id:'1-8',ch:1,title:'정밀도와 방해물질',sub:'다른 날, 다른 손
     },
     done:(res,p,S)=>{const g=p.days>=3&&p.ops===2&&p.lv==='3'?2:p.days>=3?1:0;S.facts.prec={days:p.days,ops:p.ops,lv:p.lv,g};return {g,out:g===2?'여러 날, 두 사람, 세 농도. 흔들릴 수 있는 축을 다 흔들어 봤어요.':g===1?'날짜는 바꿔 봤어요. 작업자나 농도 수준 가운데 빠진 축이 있어요.':'하루, 한 사람의 데이터는 반복성일 뿐이에요. 내일 다른 사람이 돌려도 같을지는 아직 몰라요.',why:'같은 런 안의 편차가 반복성, 날짜·작업자·로트를 바꾼 편차가 재현성이에요. LoD 근처 저농도에서 편차가 가장 크니 그 수준을 꼭 넣어요. Ct의 CV는 작게 보이므로 SD나 농도 CV로 봐요.'};},cx:['precision']},
   say('seo','다음은 **검체**. 정제한 핵산에도 검체에서 넘어온 것들이 남아. 같은 양의 주형을 검체 추출물에 넣어서 돌려 봐.'),
-  {t:'exp',key:'inh',title:'검체 매트릭스 시험',once:true,best:{mx:'both'},ctl:[{id:'mx',l:'검체 종류',o:[['blood','전혈'],['stool','분변'],['both','둘 다 (+15만원)']],d:'blood'}],cost:p=>[30+(p.mx==='both'?15:0),2],
+  {t:'exp',key:'inh',title:'검체 매트릭스 시험',once:true,best:{mx:'both'},ctl:[{id:'mx',l:'검체 종류',o:S=>{const n=mxName(S);return [['blood',n.blood],['stool',n.stool],['both','둘 다 (+15만원)']];},d:'blood'}],cost:p=>[30+(p.mx==='both'?15:0),2],
     run:(p,S)=>{
-      const a=M.assay(S.assay),base=M.ct(1e3*a.cpg,a.E),mx=p.mx==='both'?['blood','stool']:[p.mx],nm={blood:'전혈',stool:'분변'},col={blood:C.red,stool:C.brown},dl={blood:2.8,stool:4.6},pl={blood:0.55,stool:0.38},sl={blood:2.5,stool:3.0};
+      const a=M.assay(S.assay),base=M.ct(1e3*a.cpg,a.E),mx=p.mx==='both'?['blood','stool']:[p.mx],nm=mxName(S),col={blood:C.red,stool:C.brown},dl={blood:2.8,stool:4.6},pl={blood:0.55,stool:0.38},sl={blood:2.5,stool:3.0};
       const ser=[{ct:base,pl:a.pl,color:C.ink},{ct:base+0.12,pl:a.pl,color:C.ink}],lg=[{label:'정제수에 넣은 주형',color:C.ink}];
       mx.forEach(m=>{ser.push({ct:base+dl[m],pl:a.pl*pl[m],s:sl[m],color:col[m]},{ct:base+dl[m]+0.4,pl:a.pl*pl[m]*0.9,s:sl[m],color:col[m]});lg.push({label:nm[m]+' 추출물에 넣은 같은 양',color:col[m]});});
       return {html:P.amp({title:'검체 매트릭스의 영향 (주형 10³ 카피)',series:ser,legend:lg}),data:{mx}};
@@ -357,8 +359,41 @@ add({id:'1-8',ch:1,title:'정밀도와 방해물질',sub:'다른 날, 다른 손
 const ord=(a,o)=>o.map(i=>a[i]);
 function obj(o){return {t:'obj',name:o.name,q:o.q,ev:o.ev,opts:ord([{l:o.cite,k:'cite'},{l:o.admit,k:'admit'},{l:o.bluff,k:'bluff'}],o.ord||[0,1,2]),win:o.win,part:o.part,lose:o.lose,blf:o.blf,lesson:o.lesson,cx:o.cx};}
 AQ.obj=obj;
-add({id:'1-9',ch:1,boss:'min',title:'설계 검증 결재',sub:'QA 민 팀장',goal:'그동안 쌓은 자료로 설계를 방어해요. 근거가 있으면 자료를 내고, 없으면 인정해요.',steps:(S)=>{
-  const f=S.facts,over=S.day-S.deadline;
+/* 1장 결재에서 어느 과제에나 묻는 항목. 과제마다 자기 결재에서 골라 쓴다 */
+AQ.minObjs=S=>({
+  ntc:obj({name:'NTC와 프라이머 다이머',q:'NTC는 깨끗한가. 프라이머 다이머는 확인했나?',ord:[1,0,2],
+      ev:S=>{const d=S.assay.d.dimer||S.assay.d.grun,hot=S.assay.ta>=S.assay.taOpt+2,l=!d?2:hot?1:0;return {lvl:l,text:!d?'SYBR 멜트 커브: 피크 하나, NTC 증폭 없음.':'SYBR 멜트 커브에서 곁 산물 확인. 조치: '+(hot?'어닐링 온도를 '+S.assay.ta+'°C로 올려 완화.':'없음.')};},
+      cite:'멜트 커브와 NTC 결과를 내요.',admit:'곁 산물이 남아 있어요. 프라이머 교체 계획을 내요.',bluff:'프로브 방식이라 다이머는 신호가 안 나니 상관없다고 답해요.',
+      win:'"피크 하나, NTC 평평. 넘어가자."',part:'"온도로 눌렀다는 건 없앤 게 아니라는 뜻이지."',lose:'"신호가 안 보인다고 없는 게 아니야. LoD 근처에서 프라이머를 누가 먹는지 생각해 봤나?"',
+      lesson:'프로브 방식에서도 프라이머는 SYBR과 멜트 커브로 먼저 검증해요. 다이머는 신호가 아니라 감도로 값을 치르게 해요.'}),
+  eff:obj({name:'증폭 효율',q:'증폭 효율과 직선성은? 표준곡선을 어떻게 짰지?',ord:[0,2,1],
+      ev:S=>{const s=S.facts.std||{},l=s.pass&&s.pts>=5&&s.rep>=3?2:s.pass?1:0;return {lvl:l,text:(s.pts||0)+'포인트 × '+(s.rep||0)+'반복. 효율 '+((s.E||0)*100).toFixed(1)+'%, R² '+(s.r2||0).toFixed(3)+'.'+(S.perks.dpcr?' 표준물질은 디지털 PCR로 정량.':'')};},
+      cite:'표준곡선과 기울기, 효율, R²를 내요.',admit:'포인트나 반복이 부족했어요. 보강 실험 계획을 내요.',bluff:'곡선이 직선처럼 보이니 충분하다고 답해요.',
+      win:'"5포인트 이상, 3반복, 효율과 R² 모두 기준 안. 됐다."',part:'"숫자는 기준 안인데, 이 점 몇 개로 그은 선을 믿으라는 건가."',lose:'"이건 기준 밖이야. 기준 밖의 숫자를 들고 통과를 기대했나."',
+      lesson:'효율과 R²가 기준 안이라는 것을 5개 이상 농도와 3반복으로 보여요. 숫자와 함께 그 숫자를 얻은 설계를 내요.'}),
+  lod:obj({name:'LoD의 근거',q:'LoD는 몇 카피인가. 그 숫자를 어떻게 정했지?',ord:[2,0,1],
+      ev:S=>{const l=S.facts.lod||{v:'?',n:0,hit:0,g:0};return {lvl:l.g,text:'선언값 '+l.v+' 카피/반응. 수준당 '+l.n+'반복, 그 농도의 양성률 '+Math.round(l.hit*100)+'%.'};},
+      cite:'농도별 양성률 표를 내요.',admit:'반복수가 부족했어요. 20반복 확인시험을 약속해요.',bluff:'돌린 웰이 전부 양성이었으니 100%라고 답해요.',
+      win:'"20반복 이상, 95% 이상. 값과 근거가 맞는다."',part:'"이 반복수로는 95%를 말하기에 얇다. 값이 틀렸다는 게 아니라 근거가 얇다는 거야."',lose:'"세 번 돌려 세 번 나왔다고 95%인가. 신뢰구간을 계산해 봤나."',
+      lesson:'LoD는 값과 반복수를 함께 말해요. 20반복 중 19회 이상 양성이 흔한 기준이에요.',cx:['ci']}),
+  prec:obj({name:'정밀도',q:'날짜가 바뀌고 사람이 바뀌어도 같은 값이 나오나?',ord:[2,1,0],
+      ev:S=>{const p=S.facts.prec||{days:0,ops:0,lv:'1',g:0};return {lvl:p.g,text:p.days+'일 × 작업자 '+p.ops+'명 × '+(p.lv==='3'?'3개 농도 수준':'1개 농도 수준')+'.'};},
+      cite:'정밀도 시험표를 내요.',admit:'조건이 부족했어요. 날짜와 작업자를 늘린 시험 계획을 내요.',bluff:'내가 돌릴 때는 늘 같은 값이 나왔다고 답해요.',
+      win:'"여러 날, 두 사람, LoD 근처 농도까지. 됐다."',part:'"빠진 축이 있군. 그 축에서 흔들리면 어떻게 알지?"',lose:'"하루, 한 사람. 그건 정밀도 시험이 아니라 반복 측정이야."',
+      lesson:'정밀도는 흔들릴 수 있는 축을 일부러 흔들어서 봐요. 날짜, 작업자, 농도 수준.'}),
+  inh:obj({name:'저해와 위음성',q:'환자 검체에는 PCR을 누르는 물질이 있다. 저해로 생기는 위음성은 어떻게 막지?',ord:[0,2,1],
+      ev:S=>{const h=S.facts.inh||{act:'none',ic:false},act={extract:'추출 세척 강화',dilute:'검체 5배 희석',bsa:'BSA 첨가',none:'없음'}[h.act],l=h.act==='extract'&&h.ic?2:(h.act!=='none'||h.ic)?1:0;return {lvl:l,text:'매트릭스 시험에서 저해 확인. 대책: '+act+'. 내부대조: '+(h.ic?'다음 버전 과제로 등록.':'계획 없음.')};},
+      cite:'매트릭스 시험과 대책을 내요.',admit:'대책이 반쪽이에요. 정제 개선과 내부대조 도입 계획을 내요.',bluff:'양성대조가 뜨면 문제없는 것 아니냐고 답해요.',
+      win:'"저해제는 정제에서 줄이고, 남은 위험은 내부대조로 잡는다. 순서가 맞다."',part:'"반은 됐다. 나머지 반이 없으면 음성 결과를 어떻게 믿지?"',lose:'"양성대조 웰에는 환자 검체가 없어. 그 웰이 무엇을 보증하나."',
+      lesson:'저해는 정제에서 먼저 줄이고, 그래도 남는 위험은 내부대조로 드러내요.'}),
+  integ:obj({name:'데이터 무결성',q:'마지막이다. 분석에서 뺀 데이터가 있나. 있다면 기준은?',ord:[1,0,2],
+      ev:S=>{const o=S.facts.out,bad=o==='delete'||S.flags.thr;return {lvl:bad?0:2,text:bad?'기록 없이 제외하거나 설정을 바꾼 데이터가 있어요.':o?'이상치 1웰. 제외 사유와 원자료를 함께 보관.':'제외한 데이터 없음. 원자료 전부 보관.'};},
+      cite:'원자료와 제외 기록을 내요.',admit:'기록 없이 손댄 데이터가 있어요. 원자료를 복원하고 경위서를 써요.',bluff:'뺀 데이터는 없다고 답해요.',
+      win:'"원자료가 그대로 있고 뺀 이유가 적혀 있군. 이게 제일 중요해."',part:'"기록은 있는데 기준이 흐리군."',lose:'"장비 로그에는 웰이 96개인데 분석 파일에는 95개야. 나머지 하나는 어디 갔지?"',blf:'"없다고? 장비 로그와 분석 파일의 웰 수가 다른데." 방 안이 조용해져요.',
+      lesson:'원자료, 분석 설정, 제외한 데이터와 이유를 그대로 남겨요. 결과보다 과정이 심사 대상이에요.',cx:['integrity']}),
+});
+add({id:'1-9',ch:1,track:'mol',boss:'min',title:'설계 검증 결재',sub:'QA 민 팀장',goal:'그동안 쌓은 자료로 설계를 방어해요. 근거가 있으면 자료를 내고, 없으면 인정해요.',steps:(S)=>{
+  const f=S.facts,over=S.day-S.deadline,C1=AQ.minObjs(S);
   return [
     say('min','민 팀장이다. 한 일을 듣자. 나는 결과보다 **그 결과를 믿어도 되는 이유**를 묻는다.','근거가 있으면 자료를 내라. 없으면 없다고 해라. 없는 걸 있다고 하면 그게 제일 오래 걸린다.',over>0?'그리고 기한을 '+over+'일 넘겼군. 그 얘기는 끝나고 하지.':null),
     {t:'fn',run:(S,L)=>{if(over>0)L.sus=Math.min(120,L.sus+Math.min(15,over));}},
@@ -367,22 +402,10 @@ add({id:'1-9',ch:1,boss:'min',title:'설계 검증 결재',sub:'QA 민 팀장',g
       cite:'정렬 자료를 내요. 표적 균주에서 보존되고 근연종과는 3′ 끝이 달라요.',admit:'타깃 선정에 약점이 있어요. 구간을 옮기는 재설계안을 내요.',bluff:'감도가 잘 나오니 타깃은 문제없다고 답해요.',
       win:'"표적 전부에서 보존, 근연종과 3′ 불일치. 좋다."',part:'"설계가 까다로운 유전자를 골랐군. 변이 균주 자료를 더 봐야겠다."',lose:'"이 정렬을 보고도 여기를 골랐나. 근연종과 같은 서열이거나 표적끼리도 다른 자리잖아."',
       lesson:'타깃 선정의 근거는 정렬 자료예요. 포괄성과 배타성을 서열 수준에서 먼저 보이고, 실험으로 확인해요.'}),
-    obj({name:'NTC와 프라이머 다이머',q:'NTC는 깨끗한가. 프라이머 다이머는 확인했나?',ord:[1,0,2],
-      ev:S=>{const d=S.assay.d.dimer||S.assay.d.grun,hot=S.assay.ta>=S.assay.taOpt+2,l=!d?2:hot?1:0;return {lvl:l,text:!d?'SYBR 멜트 커브: 피크 하나, NTC 증폭 없음.':'SYBR 멜트 커브에서 곁 산물 확인. 조치: '+(hot?'어닐링 온도를 '+S.assay.ta+'°C로 올려 완화.':'없음.')};},
-      cite:'멜트 커브와 NTC 결과를 내요.',admit:'곁 산물이 남아 있어요. 프라이머 교체 계획을 내요.',bluff:'프로브 방식이라 다이머는 신호가 안 나니 상관없다고 답해요.',
-      win:'"피크 하나, NTC 평평. 넘어가자."',part:'"온도로 눌렀다는 건 없앤 게 아니라는 뜻이지."',lose:'"신호가 안 보인다고 없는 게 아니야. LoD 근처에서 프라이머를 누가 먹는지 생각해 봤나?"',
-      lesson:'프로브 방식에서도 프라이머는 SYBR과 멜트 커브로 먼저 검증해요. 다이머는 신호가 아니라 감도로 값을 치르게 해요.'}),
-    obj({name:'증폭 효율',q:'증폭 효율과 직선성은? 표준곡선을 어떻게 짰지?',ord:[0,2,1],
-      ev:S=>{const s=S.facts.std||{},l=s.pass&&s.pts>=5&&s.rep>=3?2:s.pass?1:0;return {lvl:l,text:(s.pts||0)+'포인트 × '+(s.rep||0)+'반복. 효율 '+((s.E||0)*100).toFixed(1)+'%, R² '+(s.r2||0).toFixed(3)+'.'+(S.perks.dpcr?' 표준물질은 디지털 PCR로 정량.':'')};},
-      cite:'표준곡선과 기울기, 효율, R²를 내요.',admit:'포인트나 반복이 부족했어요. 보강 실험 계획을 내요.',bluff:'곡선이 직선처럼 보이니 충분하다고 답해요.',
-      win:'"5포인트 이상, 3반복, 효율과 R² 모두 기준 안. 됐다."',part:'"숫자는 기준 안인데, 이 점 몇 개로 그은 선을 믿으라는 건가."',lose:'"이건 기준 밖이야. 기준 밖의 숫자를 들고 통과를 기대했나."',
-      lesson:'효율과 R²가 기준 안이라는 것을 5개 이상 농도와 3반복으로 보여요. 숫자와 함께 그 숫자를 얻은 설계를 내요.'}),
+    C1.ntc,
+    C1.eff,
     {t:'draw',tag:'boss1',n:[0,1,2],bq:1},
-    obj({name:'LoD의 근거',q:'LoD는 몇 카피인가. 그 숫자를 어떻게 정했지?',ord:[2,0,1],
-      ev:S=>{const l=S.facts.lod||{v:'?',n:0,hit:0,g:0};return {lvl:l.g,text:'선언값 '+l.v+' 카피/반응. 수준당 '+l.n+'반복, 그 농도의 양성률 '+Math.round(l.hit*100)+'%.'};},
-      cite:'농도별 양성률 표를 내요.',admit:'반복수가 부족했어요. 20반복 확인시험을 약속해요.',bluff:'돌린 웰이 전부 양성이었으니 100%라고 답해요.',
-      win:'"20반복 이상, 95% 이상. 값과 근거가 맞는다."',part:'"이 반복수로는 95%를 말하기에 얇다. 값이 틀렸다는 게 아니라 근거가 얇다는 거야."',lose:'"세 번 돌려 세 번 나왔다고 95%인가. 신뢰구간을 계산해 봤나."',
-      lesson:'LoD는 값과 반복수를 함께 말해요. 20반복 중 19회 이상 양성이 흔한 기준이에요.',cx:['ci']}),
+    C1.lod,
     obj({name:'근연종 교차반응',q:S=>'근연종 *'+S.sc.nb[0]+'*에서 증폭되지 않는다는 근거는?',ord:[0,1,2],
       ev:S=>{const sp=S.facts.spec||{sel:[],found:[]},tested=sp.sel.indexOf('n1')>=0,found=sp.found.indexOf('xr')>=0,live=M.assay(S.assay).xr>0,NB=S.sc.nb[0];
         if(found)return sp.act==='redesign'?{lvl:2,text:'패널에서 교차반응을 확인하고 재설계. 재시험에서 '+NB+' 10⁶ 카피 미검출.'}:{lvl:1,text:NB+'에서 교차반응 확인. 조치: '+(sp.act==='ta'?'어닐링 온도 상향.':'사용설명서에 한계로 기재.')};
@@ -400,21 +423,9 @@ add({id:'1-9',ch:1,boss:'min',title:'설계 검증 결재',sub:'QA 민 팀장',g
       win:'"계통이 다른 균주까지 넣었군. 포괄성은 됐다."',part:'"놓치는 균주가 있다는 걸 알고 있다는 것까지는 인정하지."',lose:'"표준 균주 하나로 종 전체를 말할 수는 없어."',
       lesson:'포괄성 패널은 지역과 유전형이 다른 균주로 짜요. 표준 균주는 그 종의 한 예일 뿐이에요.'}),
     {t:'draw',tag:'boss1',n:[0,1,2],bq:1},
-    obj({name:'정밀도',q:'날짜가 바뀌고 사람이 바뀌어도 같은 값이 나오나?',ord:[2,1,0],
-      ev:S=>{const p=S.facts.prec||{days:0,ops:0,lv:'1',g:0};return {lvl:p.g,text:p.days+'일 × 작업자 '+p.ops+'명 × '+(p.lv==='3'?'3개 농도 수준':'1개 농도 수준')+'.'};},
-      cite:'정밀도 시험표를 내요.',admit:'조건이 부족했어요. 날짜와 작업자를 늘린 시험 계획을 내요.',bluff:'내가 돌릴 때는 늘 같은 값이 나왔다고 답해요.',
-      win:'"여러 날, 두 사람, LoD 근처 농도까지. 됐다."',part:'"빠진 축이 있군. 그 축에서 흔들리면 어떻게 알지?"',lose:'"하루, 한 사람. 그건 정밀도 시험이 아니라 반복 측정이야."',
-      lesson:'정밀도는 흔들릴 수 있는 축을 일부러 흔들어서 봐요. 날짜, 작업자, 농도 수준.'}),
-    obj({name:'저해와 위음성',q:'환자 검체에는 PCR을 누르는 물질이 있다. 저해로 생기는 위음성은 어떻게 막지?',ord:[0,2,1],
-      ev:S=>{const h=S.facts.inh||{act:'none',ic:false},act={extract:'추출 세척 강화',dilute:'검체 5배 희석',bsa:'BSA 첨가',none:'없음'}[h.act],l=h.act==='extract'&&h.ic?2:(h.act!=='none'||h.ic)?1:0;return {lvl:l,text:'매트릭스 시험에서 저해 확인. 대책: '+act+'. 내부대조: '+(h.ic?'다음 버전 과제로 등록.':'계획 없음.')};},
-      cite:'매트릭스 시험과 대책을 내요.',admit:'대책이 반쪽이에요. 정제 개선과 내부대조 도입 계획을 내요.',bluff:'양성대조가 뜨면 문제없는 것 아니냐고 답해요.',
-      win:'"저해제는 정제에서 줄이고, 남은 위험은 내부대조로 잡는다. 순서가 맞다."',part:'"반은 됐다. 나머지 반이 없으면 음성 결과를 어떻게 믿지?"',lose:'"양성대조 웰에는 환자 검체가 없어. 그 웰이 무엇을 보증하나."',
-      lesson:'저해는 정제에서 먼저 줄이고, 그래도 남는 위험은 내부대조로 드러내요.'}),
-    obj({name:'데이터 무결성',q:'마지막이다. 분석에서 뺀 데이터가 있나. 있다면 기준은?',ord:[1,0,2],
-      ev:S=>{const o=S.facts.out,bad=o==='delete'||S.flags.thr;return {lvl:bad?0:2,text:bad?'기록 없이 제외하거나 설정을 바꾼 데이터가 있어요.':o?'이상치 1웰. 제외 사유와 원자료를 함께 보관.':'제외한 데이터 없음. 원자료 전부 보관.'};},
-      cite:'원자료와 제외 기록을 내요.',admit:'기록 없이 손댄 데이터가 있어요. 원자료를 복원하고 경위서를 써요.',bluff:'뺀 데이터는 없다고 답해요.',
-      win:'"원자료가 그대로 있고 뺀 이유가 적혀 있군. 이게 제일 중요해."',part:'"기록은 있는데 기준이 흐리군."',lose:'"장비 로그에는 웰이 96개인데 분석 파일에는 95개야. 나머지 하나는 어디 갔지?"',blf:'"없다고? 장비 로그와 분석 파일의 웰 수가 다른데." 방 안이 조용해져요.',
-      lesson:'원자료, 분석 설정, 제외한 데이터와 이유를 그대로 남겨요. 결과보다 과정이 심사 대상이에요.',cx:['integrity']}),
+    C1.prec,
+    C1.inh,
+    C1.integ,
     {t:'verdict',text:{'승인':'"설계 검증 통과. 시제품 생산으로 넘겨." 민 팀장이 결재란에 도장을 찍어요.','조건부 승인':'"큰 줄기는 됐다. 보완 항목을 처리하고 다시 가져와." 도장 옆에 조건이 적혀요.','반려':'"아직 내보낼 수 없다. 보완 항목부터 처리해." 결재 서류가 돌아왔어요.',ko:'질문이 이어질수록 답이 막혔어요. 민 팀장이 서류를 덮어요. "오늘은 여기까지 하지."'}}
   ];
 }});
